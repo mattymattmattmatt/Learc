@@ -39,6 +39,7 @@ const NOISE = `float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.
   float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
   float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}`;
 
+let open = null;
 export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, heroSize = 1.75, extra = [], extraSize = 2.6, more = false }) {
   if (!arenaReady()) return null;
   const c = await core(), { THREE, renderer } = c, V3 = THREE.Vector3;
@@ -53,6 +54,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   const kit = {}; roots.splice(ids.length).forEach(q => q.traverse(o => { if (o.isMesh) kit[o.name] = o; }));
 
   /* ── stage ── */
+  open && open.close();                     // one canvas serves every arena: the last one must let go of it first
   const root = el('div', 'a3'); const cv = renderer.domElement; cv.className = 'a3-cv'; root.append(cv); area.append(root);
   const scene = new THREE.Scene(); scene.environment = c.env; scene.environmentIntensity = look.env;
   const cam = new THREE.PerspectiveCamera(45, 1, .5, 90), base = new THREE.PerspectiveCamera(45, 1, .5, 90), plateCam = new THREE.PerspectiveCamera(45, 1, .5, 90);
@@ -319,7 +321,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   arena.struggling = () => window.__arena3d !== 'force' && level >= DPR.length - 1 && ms > 42;
   arena.giveUp = () => { tooSlow = true; close(); root.remove(); };
   function close() {
-    if (closed) return; closed = true; revived.delete(revive); cancelAnimationFrame(raf); ro.disconnect();
+    if (closed) return; closed = true; if (open === arena) open = null; revived.delete(revive); cancelAnimationFrame(raf); ro.disconnect();
     if (root.isConnected) { try { render(); const k = el('canvas', 'a3-cv'); k.style.animation = 'none'; k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); cv.replaceWith(k); } catch { cv.remove(); } } else cv.remove();
     cv.className = ''; renderer.shadowMap.enabled = false; names.forEach(n => held.delete(n)); jobs.length = 0;
     key.shadow.map && key.shadow.map.dispose(); mats.forEach(m => m.dispose()); marks.forEach(m => m.mesh.material.dispose()); Object.values(protoM).forEach(m => m.dispose()); Object.values(plates).forEach(t => t.dispose());
@@ -331,7 +333,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   arena.motes = dt => { if (level < 4 && Math.random() < dt * (set === 'king' ? 9 : 4)) { const x = rand(-6, 6), z = rand(-9, 3); if (set === 'king') emit({ k: 'glow', x, y: 0, z, vx: rand(-.3, .3), vy: rand(.6, 1.6), s: .09, life: rand(2, 4), c: look.mote, a: .9 }); else if (set === 'sea') emit({ k: 'ring', x, y: rand(0, 1), z, vx: rand(-.2, .2), vy: rand(.7, 1.7), s: rand(.04, .11), life: rand(2, 4), c: look.mote, a: .8, add: .2 }); else if (set === 'sky') emit({ k: 'spark', x: x - 4, y: rand(.6, 6), z, vx: rand(7, 12), vy: rand(-.4, .4), s: .22, life: rand(.5, .9), c: look.mote, a: .22 }); else emit({ k: 'leaf', x: x - 3, y: rand(3, 6), z, vx: rand(.6, 1.5), vy: rand(-.9, -.5), s: .11, life: rand(3, 5), c: [.42, .5, .12], a: .9, add: 1, spin: rand(-3, 3) }); } };
   for (const m of [setM, pM]) m.needsUpdate = true;
   try { renderer.compile(scene, cam); } catch {}
-  last = performance.now(); raf = requestAnimationFrame(tick); try { window.__a3 = arena; } catch {}
+  open = arena; last = performance.now(); raf = requestAnimationFrame(tick); try { window.__a3 = arena; } catch {}
   return arena;
 }
 
