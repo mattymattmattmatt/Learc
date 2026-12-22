@@ -196,6 +196,7 @@ img{-webkit-user-drag:none;}
 @keyframes beckon{0%,100%{transform:none}40%{transform:translateY(-9%) scale(.98,1.03)}55%{transform:translateY(-9%)}90%{transform:scale(1.04,.95)}}
 @keyframes ring{0%,100%{transform:scale(.92);opacity:.75}45%{transform:scale(1.1);opacity:1}}
 .node-stars b{font-family:var(--display);font-weight:400;font-size:1.12rem;color:#fff;background:var(--red);padding:.18em .55em .1em;border-radius:4px;box-shadow:0 0 0 1.5px var(--gold),0 3px 5px rgba(0,0,0,.5);text-shadow:none;}
+.node.cur:not(.boss-cur) .node-stars{top:auto;bottom:101%;}
 .node.link:active img{transform:scale(1.08);animation:none;} .node.home{pointer-events:none;}
 .node-boss{width:calc(var(--pr)*3.7);} .node-boss.todo img{filter:brightness(.5) saturate(.7) drop-shadow(0 5px 5px rgba(8,8,6,.6));} .node-boss .node-stars{font-size:1.15rem;}
 .map-foot{position:relative;margin-top:auto;width:100%;max-width:440px;text-align:center;display:flex;flex-direction:column;align-items:center;}
@@ -308,6 +309,7 @@ img{-webkit-user-drag:none;}
 
 /*══════════════ SMALL PORTRAIT PHONES ══════════════*/
 @media (orientation:portrait) and (max-height:720px){
+  .map-foot .region-name{font-size:1.45rem;} .map-foot .map-blurb{display:none;}
   .home-cast{height:27vh;} .home .logo{width:min(66vw,34vh);} .dock-b{min-height:76px;} .dock-b .g{width:36px;height:36px;} .home-menu{gap:7px;} .home-cast{bottom:calc(max(14px,var(--sb)) + 262px);}
   .sel-info{min-height:76px;} .sel-name{display:none;} .bi-taunt{display:none;} .panel{border-width:20px;}
 }
@@ -338,6 +340,6 @@ img{-webkit-user-drag:none;}
   .home .logo{width:min(30vw,46vh);} .seg-btn{min-height:36px;}
   .bi-taunt{display:none;} .sel-grid{grid-template-columns:repeat(8,1fr);} .sel-name{display:none;} .sel-info{min-height:70px;} .res-stars{height:54px;} .star-slot{font-size:2.5rem;} .star-slot:nth-child(2){font-size:3.1rem;}
   .story-card{max-width:680px;} .story-text{min-height:3.4em;} .story-portrait{bottom:150px;} .story-name{top:-42px;} .mute-btn,.back,.dex-close,.mv-close{width:42px;height:42px;} .journey .jlbl{display:none;}
-  .mb-stage{flex-direction:row;gap:30px;} .end-text{font-size:.95rem;} .map-top{min-height:42px;} .credits-card{max-height:calc(100% - 60px);} .cr-photo{max-width:260px;margin-inline:auto;}
+  .mb-stage{flex-direction:row;gap:30px;} .end-text{font-size:.95rem;} .map-top{min-height:42px;} .credits-card{width:min(88%,700px);max-height:calc(100% - 60px);display:grid;grid-template-columns:46% 1fr;column-gap:22px;align-content:center;} .credits-card .title{grid-column:1/-1;} .cr-photo{grid-row:2/9;align-self:center;margin:4px 0;} .cr-names{font-size:1.9rem;} .cr-uncle{font-size:1.25rem;} .cr-story{margin-top:3px;line-height:1.2;} .cr-hint{margin-top:2px;}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}}
