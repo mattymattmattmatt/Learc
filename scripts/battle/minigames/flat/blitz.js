@@ -1,6 +1,6 @@
 /* Target Blitz — tap the glowing orbs before they vanish. Hit the goal
    before time runs out. Watch for bombs 💣 — tapping one costs you! */
-import { el, clamp, loop, rand, sfx, buzz, sparkle, S } from '../util.js';
+import { el, clamp, loop, rand, sfx, buzz, sparkle, S } from '../../util.js';
 
 export default {
   id: 'blitz', name: 'Target Blitz', icon: '💥',

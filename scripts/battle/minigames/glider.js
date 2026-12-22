@@ -1,84 +1,24 @@
-/* Windrider — ride the gusts! TAP to flap upward; gravity (and the foe's wind)
-   pulls you down. Thread through the gaps in the clouds. Clear enough gaps to
-   win; three crashes and you're grounded. */
-import { el, clamp, loop, rand, sfx, buzz, sparkle, petImg, S } from '../util.js';
+/* Windrider → you fly it yourself now. Golden gates come down the wind;
+   DRAG anywhere to steer through them. Whipper spits thunderheads in your
+   path and leans on the wind: hold your line. Thread enough gates and
+   the gale turns on him. */
+import { clamp, rand, S } from '../util.js';
+import { duel, rig, GOLD } from './live.js';
+import flat from './flat/glider.js';
 
-export default {
-  id: 'glider', name: 'Windrider', icon: '🪁',
-  howto: 'TAP to flap upward and glide through the gaps in the clouds!',
-
-  play(area, ctx) {
-    return new Promise(resolve => {
-      const goal = 8 + Math.floor(ctx.difficulty / 2);   // gaps to clear
-      let passed = 0, hearts = 3, done = false;
-
-      area.innerHTML = `
-        <div class="gl-hud"><span id="hearts">${'❤'.repeat(hearts)}</span>
-          <span>🪁 <b id="sc">0</b>/${goal}</span></div>
-        <div class="gl-field" id="field">
-          <div class="gl-me" id="me"><img src="${petImg(ctx.hero)}"></div>
-        </div>
-        <div class="dg-hint">Tap to flap!</div>`;
-      const field = area.querySelector('#field'), me = area.querySelector('#me');
-      const heartsEl = area.querySelector('#hearts'), scEl = area.querySelector('#sc');
-
-      let W = 0, H = 0, size = 48;
-      const measure = () => { const r = field.getBoundingClientRect(); W = r.width; H = r.height; size = clamp(Math.min(W, H) * 0.14, 38, 64); me.style.width = me.style.height = size + 'px'; me.style.left = (W * 0.26 - size / 2) + 'px'; me.style.top = '0'; };
-      measure(); window.addEventListener('resize', measure);
-
-      let y = 0, vy = 0, iframe = 0;
-      y = H * 0.4;
-      const grav = 1500, flap = -440;
-      const speed = 150 + ctx.difficulty * 16;
-      const gapH = clamp(H * (0.42 - ctx.difficulty * 0.012), H * 0.21, H * 0.42);
-
-      const walls = [];
-      let acc = 0, every = clamp(1.5 - ctx.difficulty * 0.06, 0.78, 1.5);
-      function spawn() {
-        const gy = rand(gapH * 0.6, H - gapH * 0.6);
-        const top = el('div', 'gl-wall'); top.style.cssText = `left:0;top:0;height:${gy - gapH / 2}px;transform:translate3d(${W}px,0,0)`;
-        const bot = el('div', 'gl-wall'); bot.style.cssText = `left:0;top:${gy + gapH / 2}px;bottom:0;height:${H - (gy + gapH / 2)}px;transform:translate3d(${W}px,0,0)`;
-        field.appendChild(top); field.appendChild(bot);
-        walls.push({ top, bot, x: W, gy, scored: false });
-      }
-
-      const flapFn = e => { e && e.preventDefault(); if (done) return; vy = flap; me.classList.remove('flap'); void me.offsetWidth; me.classList.add('flap'); S.flap(); };
-      field.addEventListener('pointerdown', flapFn);
-
-      const stop = loop((dt) => {
-        if (done) return false;
-        iframe = Math.max(0, iframe - dt);
-        vy += grav * dt; y += vy * dt;
-        if (y < size / 2) { y = size / 2; vy = 0; }
-        if (y > H - size / 2) { y = H - size / 2; vy = 0; if (iframe <= 0) hit(); }
-        me.style.transform = `translate3d(0,${y - size / 2}px,0)`;
-
-        acc += dt; if (acc >= every) { acc = 0; spawn(); }
-        const mx = W * 0.26, mr = size * 0.4;
-        for (let i = walls.length - 1; i >= 0; i--) {
-          const w = walls[i]; w.x -= speed * dt;
-          const tx = `translate3d(${w.x}px,0,0)`;
-          w.top.style.transform = tx; w.bot.style.transform = tx;
-          if (!w.scored && w.x + 28 < mx) { w.scored = true; passed++; scEl.textContent = passed; S.cloudPass(); sparkle(field, mx, y, 5); if (passed >= goal) return finish(true); }
-          // collision: within wall x-range and outside gap
-          if (iframe <= 0 && Math.abs(w.x + 14 - mx) < 14 + mr && (y - mr < w.gy - gapH / 2 || y + mr > w.gy + gapH / 2)) hit();
-          if (w.x < -40) { w.top.remove(); w.bot.remove(); walls.splice(i, 1); }
-        }
-      });
-
-      function hit() {
-        if (iframe > 0) return; iframe = 1.0; hearts--; heartsEl.textContent = '❤'.repeat(Math.max(0, hearts));
-        me.classList.remove('hurt'); void me.offsetWidth; me.classList.add('hurt'); S.hit(); buzz(60); vy = flap * 0.6;
-        if (hearts <= 0) finish(false);
-      }
-      function finish(win) {
-        if (done) return false; done = true; stop();
-        field.removeEventListener('pointerdown', flapFn); window.removeEventListener('resize', measure);
-        walls.forEach(w => { w.top.remove(); w.bot.remove(); });
-        if (!win) sfx(ctx.foe.sfx, 0.7);
-        resolve({ win, stars: win ? (hearts >= 3 ? 3 : 2) : 1 });
-        return false;
-      }
-    });
-  }
-};
+const build = rig({ id: 'glider', set: 'sky', foe: 3.0, hero: 1.5, bar: (d, k) => 9 + Math.round(5 * k) }, G => {
+  const { A, H, hero, foe } = G, Z = G.HZ - 1.0, FAR = -11, gates = [], clouds = []; let tx = 0, ty = 1.8, px = 0, py = 0, next = .2, n = 0, gust = 0, gt = 6, last = { x: 0, y: 2 }, streak = 0, vx = 0, vy = 0; G.set(hero, 0, Z, 1.4); G.set(foe, 0, -6.6, 3.4); hero.lock = foe.lock = true; hero.fly = .001; hero.lookAt(0, -9); hero.turn = hero.face; A.jump({ x: -3.4, y: -4.4, z: -4, ly: 1.4 }); A.cam({ y: -5.2, z: -.6, ly: 1.5 }, 1.6);
+  const lim = () => { const p = A.pane(Z); return { w: Math.min(3.4, p.w - .6), lo: .55, hi: Math.min(4.1, p.top - 1.0) }; }, V = () => G.mix(5.6, 9.2);
+  function gate() { n++; const l = lim(), far = G.mix(1.7, 2.9); let x, y, i = 0; do { x = rand(-l.w, l.w); y = rand(l.lo + .7, l.hi); } while (Math.hypot(x - last.x, y - last.y) > far && i++ < 30); last = { x, y }; const g = A.prop('hoop', { s: G.mix(1.02, .84) }); gates.push({ g, x, y, z: FAR, r: G.mix(1.02, .84), w: G.d > 6 && Math.random() < .4 ? rand(.4, .9) : 0, ph: rand(6) }); if (n > 3 && Math.random() < .35 + .4 * G.k) { const s = Math.random() < .5 ? -1 : 1; storm(clamp(x + s * rand(1.8, 2.4), -l.w, l.w), clamp(y + rand(-1, 1), l.lo, l.hi), FAR - rand(2, 4)); } }
+  function storm(x, y, z) { clouds.push({ x, y, z, t: 0 }); foe.play('spit', 1.6); }
+  return { run() { G.state = 'fly'; H.tip('Drag to fly through the gates'); A.after(6, () => H.tip('')); }, over() { gates.splice(0).forEach(g => A.drop(g.g)); clouds.length = 0; hero.tilt = 0; hero.fly = 0; A.cam({}, 2); }, api: { put(x, y) { tx = x; ty = y; } }, s: () => ({ gates, clouds, Z, V: V(), gust, x: hero.x, y: hero.y }),
+    tick(dt, raw, live) {
+      if (G.over) return; const l = lim(), a = G.axis(); foe.x = Math.sin(A.time * .8) * 1.4; foe.y = 3.4 + .35 * Math.sin(A.time * 1.7); foe.lookAt(0, 4); if (live) { tx += a.x * dt * 6; ty -= a.z * dt * 6; tx += gust * dt; gt -= dt; if (gt <= 0) { if (gust) { gust = 0; gt = rand(3, 5.5); } else if (G.d > 2) { gust = (Math.random() < .5 ? -1 : 1) * G.mix(1.0, 2.6); gt = rand(1.6, 2.6); S.flap(); H.call(gust > 0 ? 'Gale! →' : '← Gale!', 'bad'); foe.play('roar'); } else gt = 9; } } tx = clamp(tx, -l.w, l.w); ty = clamp(ty, l.lo, l.hi);
+      const e = 1 - Math.exp(-dt * 12), ox = hero.x, oy = hero.y; hero.x += (tx - hero.x) * e; hero.y += (ty - .55 - hero.y) * e; vx = (hero.x - ox) / Math.max(dt, .001); vy = (hero.y - oy) / Math.max(dt, .001); hero.tilt += (clamp(vx * .09, -.6, .6) - hero.tilt || 0) * Math.min(1, dt * 9); hero.lx = clamp(-vy * .05, -.4, .4) + .12; if (Math.random() < dt * 30) A.emit({ k: 'spark', x: rand(-5, 5), y: rand(0, 5), z: rand(-8, 0), vx: gust * 3, vz: V() * 1.6, s: .35, life: .5, c: 0xffffff, a: .35 }); if (Math.random() < dt * 24) A.emit({ k: 'smoke', x: hero.x + rand(-.3, .3), y: hero.y + .4, z: hero.z + .6, vz: 3, s: .14, s1: .5, life: .45, c: 0xffffff, a: .5, add: .8 });
+      if (!live) return; next -= dt; if (next <= 0) { gate(); next = G.mix(1.45, .95); } const v = V() * dt;
+      for (const g of gates.slice()) { const z0 = g.z; g.z += v; const wx = g.w * Math.sin(A.time * 1.6 + g.ph); g.g.position.set(g.x + wx, g.y, g.z); g.g.rotation.z += dt * .5; const d = Math.hypot(g.x + wx - hero.x, g.y - hero.y - .55), p = clamp((g.z - FAR) / (Z - FAR), 0, 1); g.g.scale.setScalar(g.r * Math.min(1, (g.z - FAR) / 1.5 + .05)); if (g === gates[0]) A.dot({ k: 'ring', x: g.x + wx, y: g.y, z: g.z + .1, s: g.r * (1.0 + .06 * Math.sin(A.time * 9)), c: d < g.r * .85 ? 0x7dffb0 : GOLD, a: .5 + .5 * p }); if (z0 < Z && g.z >= Z) { gates.splice(gates.indexOf(g), 1); if (d < g.r * .92) { streak++; S.cloudPass(); A.emit({ k: 'ring', x: g.x + wx, y: g.y, z: Z, s: 1, s1: 2.4, life: .4, c: GOLD }); A.burst({ x: hero.x, y: hero.y + .5, z: Z }, { k: 'spark', n: 10, v: 6, s: .28, life: .4, c: GOLD }); A.after(.05, () => { if (!G.over) G.score(1, { c: GOLD, big: .8, text: streak > 3 && streak % 2 === 0 ? streak + ' in a row!' : '' }); }); } else { streak = 0; A.text(hero.at, 'Missed', 'bad'); S.bad(); if (d < g.r * 1.28) { hero.ghost = 0; A.shake(.4); G.slip(2, 'Clipped it!'); } else G.slip(3, 'Wide!'); } const o = g.g; A.tween(.3, q => { o.position.z += .25; o.scale.setScalar(g.r * (1 - q) + .01); if (q === 1) A.drop(o); }); if (G.over) return; } }
+      for (const c of clouds.slice()) { const z0 = c.z; c.z += v * .95; c.t += dt; if (c.z > FAR && Math.random() < dt * 60) A.emit({ k: 'smoke', x: c.x + rand(-.5, .5), y: c.y + rand(-.3, .35), z: c.z, vz: V() * .9, s: rand(.45, .7), s1: .8, life: .32, c: 0x3a3650, a: .95, add: 1 }); if (c.z > FAR && Math.random() < dt * 14) { const q = rand(6.28); A.emit({ k: 'bolt', x: c.x + Math.cos(q) * .4, y: c.y + Math.sin(q) * .4, z: c.z + .3, vx: Math.cos(q), vy: Math.sin(q), s: .5, life: .1, c: 0xbfa8ff }); } A.dot({ k: 'ring', x: c.x, y: c.y, z: c.z, s: .85, c: 0xff4a3a, a: .55 }); if (z0 < Z && c.z >= Z) { if (Math.hypot(c.x - hero.x, c.y - hero.y - .55) < 1.0) { S.blast(); A.emit({ k: 'flare', x: hero.x, y: hero.y + .6, z: Z, s: 1.4, s1: 2.4, life: .2, c: 0xd8c8ff }); G.hurt('Zapped!'); if (G.over) return; } } if (c.z > Z + 3) clouds.splice(clouds.indexOf(c), 1); }
+    },
+    input: { down(e) { px = e.clientX; py = e.clientY; }, move(e) { const a = A.pick(px, py, Z), b = A.pick(e.clientX, e.clientY, Z); tx += (b.x - a.x) * 1.35; ty += (b.y - a.y) * 1.35; px = e.clientX; py = e.clientY; } } };
+});
+export default duel({ id: 'glider', name: 'Windrider', icon: '🪁', more: true, howto: 'DRAG to fly through the golden gates. Steer round the thunderheads and lean against the gale!', star3: 'Fly clean, without a crash', build, flat });

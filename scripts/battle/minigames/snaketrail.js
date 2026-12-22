@@ -1,92 +1,25 @@
-/* Venom Trail — you leave a trail of poison behind you. DRAG to steer; gobble
-   the orbs to grow, but never cross your own venomous trail. Eat your fill to win. */
-import { el, clamp, loop, rand, sfx, buzz, sparkle, floatText, S } from '../util.js';
+/* Venom Trail → you never stop running, and what you leave behind burns.
+   DRAG to steer. Gather the spirits to fling them at Gus; each one makes
+   your trail longer. Do not cross it, and get out of the green light
+   before his stare lands. */
+import { clamp, rand, S } from '../util.js';
+import { duel, rig, TEAL } from './live.js';
+import flat from './flat/snaketrail.js';
 
-export default {
-  id: 'snaketrail', name: 'Venom Trail', icon: '🐍',
-  howto: 'DRAG to steer. Eat the orbs to grow — but don’t cross your own venom trail!',
-
-  play(area, ctx) {
-    return new Promise(resolve => {
-      const goal = 6 + Math.floor(ctx.difficulty * 0.6);
-      let eaten = 0, done = false;
-
-      area.innerHTML = `
-        <div class="sn-hud"><span>🐍 <b id="sc">0</b>/${goal}</span></div>
-        <div class="sn-field" id="field">
-          <div class="sn-head" id="head"></div>
-          <div class="sn-orb" id="orb">⬤</div>
-        </div>
-        <div class="dg-hint">Drag anywhere to steer!</div>`;
-      const field = area.querySelector('#field'), head = area.querySelector('#head'), orbEl = area.querySelector('#orb');
-      const scEl = area.querySelector('#sc');
-
-      let W = 0, H = 0, hr = 11;
-      const measure = () => { const r = field.getBoundingClientRect(); W = r.width; H = r.height; hr = clamp(Math.min(W, H) * 0.03, 9, 16); head.style.width = head.style.height = hr * 2 + 'px'; orbEl.style.fontSize = hr * 1.8 + 'px'; };
-      measure(); window.addEventListener('resize', measure);
-
-      const pos = { x: W / 2, y: H / 2 }, dir = { a: -Math.PI / 2 };
-      let target = dir.a, pointer = null;
-      const speed = Math.min(276, 120 + ctx.difficulty * 12), turn = 4.5;
-      const trail = [];                 // {x,y,node}
-      let baseLen = 14, spacing = 0, distAcc = 0;
-      const orb = { x: 0, y: 0 };
-      const placeOrb = () => { orb.x = rand(W * 0.12, W * 0.88); orb.y = rand(H * 0.12, H * 0.88); orbEl.style.left = orb.x + 'px'; orbEl.style.top = orb.y + 'px'; };
-      placeOrb();
-
-      const setPointer = e => { const r = field.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top }; };
-      const down = e => { setPointer(e); e.preventDefault(); };
-      const move = e => { if (pointer) setPointer(e); e.preventDefault(); };
-      const up = () => { pointer = null; };
-      field.addEventListener('pointerdown', down);
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
-
-      const stop = loop((dt) => {
-        if (done) return false;
-        if (pointer) { target = Math.atan2(pointer.y - pos.y, pointer.x - pos.x); }
-        // steer toward target
-        let da = target - dir.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-        dir.a += clamp(da, -turn * dt, turn * dt);
-        pos.x += Math.cos(dir.a) * speed * dt; pos.y += Math.sin(dir.a) * speed * dt;
-        // wrap
-        if (pos.x < 0) pos.x += W; if (pos.x > W) pos.x -= W;
-        if (pos.y < 0) pos.y += H; if (pos.y > H) pos.y -= H;
-        head.style.left = (pos.x - hr) + 'px'; head.style.top = (pos.y - hr) + 'px';
-
-        // lay trail every few px
-        distAcc += speed * dt;
-        if (distAcc >= hr * 1.1) {
-          distAcc = 0;
-          const n = el('div', 'sn-seg'); n.style.width = n.style.height = hr * 1.7 + 'px';
-          n.style.left = (pos.x - hr * 0.85) + 'px'; n.style.top = (pos.y - hr * 0.85) + 'px';
-          field.insertBefore(n, head); trail.push({ x: pos.x, y: pos.y, node: n });
-          const maxLen = baseLen + eaten * 6;
-          while (trail.length > maxLen) { const s = trail.shift(); s.node.remove(); }
-        }
-        // eat orb
-        if (Math.hypot(pos.x - orb.x, pos.y - orb.y) < hr + hr * 1.4) {
-          eaten++; scEl.textContent = eaten; sparkle(field, orb.x, orb.y, 7); S.orbEat(); buzz(15);
-          if (eaten >= goal) return finish(true);
-          placeOrb();
-        }
-        // self collision (skip the freshest segments near the head)
-        for (let i = 0; i < trail.length - 6; i++) {
-          if (Math.hypot(pos.x - trail[i].x, pos.y - trail[i].y) < hr * 1.3) { floatText(area, pos.x, pos.y, 'POISONED!', 'bad'); return finish(false); }
-        }
-      });
-
-      function finish(win) {
-        if (done) return false; done = true; stop();
-        field.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-        window.removeEventListener('resize', measure);
-        trail.forEach(s => s.node.remove());
-        if (!win) sfx(ctx.foe.sfx, 0.7); buzz(win ? 30 : 70);
-        resolve({ win, stars: win ? 3 : 1 });   // a win means the full feast
-        return false;
-      }
-    });
-  }
-};
+const VENOM = 0x86f03a;
+const build = rig({ id: 'snaketrail', set: 'sea', foe: 4.0, hero: 1.55, bar: (d, k) => 7 + Math.round(5 * k) }, G => {
+  const { A, H, hero, foe } = G, zF = -3.4, zN = G.HZ + .1, V = G.mix(3.1, 4.7), trail = [], orb = A.prop('gem', { s: .5, tint: 0x16c9b4, glass: 1 }); let ang = Math.PI, want = Math.PI, acc = 0, len = 8, stare = null, next = G.mix(5.2, 3.2), ax = 0, ay = 0, spot = null; orb.visible = false;
+  G.set(foe, 0, -5.8); foe.lock = true; hero.lock = true; A.jump({ x: 3.8, y: -5.4, z: -5, ly: .8 }); A.cam({ y: .5, z: -.2 }, 1.5); const wipe = () => trail.splice(0).forEach(t => t.m.kill());
+  function lay() { for (let i = 0; i < 40; i++) { const z = rand(zF + .4, zN - .3), b = A.bounds(z) - .35, x = rand(-b, b); if (Math.hypot(x - hero.x, z - hero.z) > 2 && !trail.some(t => Math.hypot(t.x - x, t.z - z) < .85)) { spot = { x, z }; break; } } spot = spot || { x: 0, z: -1 }; orb.visible = true; orb.scale.setScalar(.01); }
+  function eat() { const a = { ...spot }; spot = null; len += G.mix(2.4, 3.4); S.orbEat ? S.orbEat() : S.orbPop(); hero.thump(5); A.burst({ x: a.x, y: .8, z: a.z }, { k: 'spark', n: 9, v: 5, s: .28, life: .35, c: TEAL }); A.tween(.28, p => { const b = foe.at; orb.position.set(a.x + (b.x - a.x) * p, .8 + (b.y - .8) * p + Math.sin(Math.PI * p), a.z + (b.z + .8 - a.z) * p); if (p === 1) { orb.visible = false; if (!G.over && !G.score(1, { c: TEAL, big: 1 })) lay(); } }); }
+  async function gaze() { const dx = hero.x + Math.sin(ang) * V * .5 - foe.x, dz = hero.z + Math.cos(ang) * V * .5 - foe.z, L = Math.hypot(dx, dz), th = Math.atan2(dx, dz), T = G.mix(1.35, .85), w = G.mix(1.35, 1.7), l = 9.5; foe.face = th; foe.play('roar', 1.1 / T); S.bossWarn(); const m = A.mark('lane', { x: foe.x + dx / L * l / 2, z: foe.z + dz / L * l / 2, w, len: l, rot: th, life: T, c: VENOM }); stare = { x: foe.x, z: foe.z, dx: dx / L, dz: dz / L, w: w / 2 }; await G.pass(T); const s = stare; stare = null; S.blast(); A.shake(.5); for (let i = 0; i < 26; i++) { const r = 1 + i * .33; A.emit({ k: 'glow', x: s.x + s.dx * r, y: .6, z: s.z + s.dz * r, s: .95, s1: .2, life: .4, c: VENOM, a: .8 }); } const u = (hero.x - s.x) * s.dx + (hero.z - s.z) * s.dz, d = Math.abs((hero.x - s.x) * s.dz - (hero.z - s.z) * s.dx); if (u > 0 && d < s.w + .15) G.hurt('Transfixed!'); foe.face = 0; }
+  return { run() { G.state = 'run'; H.tip('Drag to steer'); A.after(4, () => { if (!G.over) H.tip('Do not cross your trail'); }); A.after(8, () => H.tip('')); lay(); }, over() { wipe(); orb.visible = false; spot = null; hero.tilt = 0; A.cam({}, 2); }, api: { steer(v) { want = v; } }, s: () => ({ trail, spot, ang, stare, V, zF, zN }),
+    tick(dt, raw, live) {
+      if (!live) return; const q = G.axis(); if (q.x || q.z) want = Math.atan2(q.x, q.z); const df = Math.atan2(Math.sin(want - ang), Math.cos(want - ang)), t = clamp(df, -6.2 * dt, 6.2 * dt); ang += t; hero.tilt += (clamp(-t / dt * .05, -.3, .3) - hero.tilt || 0) * Math.min(1, dt * 10); hero.x += Math.sin(ang) * V * dt; hero.z += Math.cos(ang) * V * dt; hero.z = clamp(hero.z, zF, zN); const b = A.bounds(hero.z); hero.x = clamp(hero.x, -b, b); hero.face = ang; hero.ph += dt * V * 2.2; hero.y = Math.abs(Math.sin(hero.ph)) * .15;
+      acc += V * dt; if (acc > .46) { acc = 0; const o = { x: hero.x, z: hero.z, t: A.time, m: A.mark('slick', { x: hero.x, z: hero.z, r: .50, c: VENOM, hold: true, out: .5, gap: rand(9), gapW: 0 }) }; o.m.p = 1; trail.push(o); while (trail.length > Math.min(30, len)) trail.shift().m.kill(); A.emit({ k: 'smoke', x: hero.x, y: .25, z: hero.z, vy: .5, s: .25, s1: .7, life: .7, c: VENOM, a: .35, add: .5 }); }
+      for (const o of trail) { if (Math.random() < dt * .8) A.emit({ k: 'ring', x: o.x + rand(-.3, .3), y: .1, z: o.z, vy: .8, s: .06, life: .7, c: 0xd8ff9a }); if (A.time - o.t > .75 && hero.ghost <= 0 && Math.hypot(o.x - hero.x, o.z - hero.z) < .42) { G.hurt('Your own venom!'); wipe(); break; } }
+      if (spot) { const e = orb.scale.x; orb.scale.setScalar(e + (.5 - e) * Math.min(1, dt * 9)); orb.position.set(spot.x, .78 + .1 * Math.sin(A.time * 4), spot.z); orb.rotation.y += dt * 3; A.dot({ k: 'ring', x: spot.x, y: .78, z: spot.z, s: .72 + .08 * Math.sin(A.time * 5), c: TEAL, a: .8 }); A.pool(spot.x, 0, spot.z, 1.3, TEAL, .9); if (Math.hypot(spot.x - hero.x, spot.z - hero.z) < .85) eat(); } next -= dt; if (next <= 0) { next = G.mix(5.0, 3.0) * rand(.85, 1.2); gaze(); } if (!stare) foe.face += (Math.atan2(hero.x - foe.x, hero.z - foe.z) - foe.face) * dt * 2;
+    },
+    input: { down(e) { ax = e.clientX; ay = e.clientY; }, move(e) { const dx = e.clientX - ax, dy = e.clientY - ay, l = Math.hypot(dx, dy); if (l < 12) return; want = Math.atan2(dx, dy * 1.15); if (l > 44) { ax += dx * (1 - 44 / l); ay += dy * (1 - 44 / l); } } } };
+});
+export default duel({ id: 'snaketrail', name: 'Venom Trail', icon: '🐍', more: true, howto: 'You never stop running! DRAG to steer, gather the spirits, and never cross your own trail or his green stare.', star3: 'Never touch the venom', build, flat });

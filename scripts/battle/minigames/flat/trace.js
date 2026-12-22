@@ -1,7 +1,7 @@
 /* Break the Trance — the gaze locks you in shifting sigils. DRAG your finger
    through the glowing dots in order to trace each rune. Every rune is a
    different shape — complete them all before the timer runs out to snap free. */
-import { el, clamp, loop, shuffle, sfx, buzz, sparkle, S } from '../util.js';
+import { el, clamp, loop, shuffle, sfx, buzz, sparkle, S } from '../../util.js';
 
 const SHAPES = [
   [[.5, .06], [.69, .66], [.16, .28], [.84, .28], [.31, .66], [.5, .06]],   // 5-point star

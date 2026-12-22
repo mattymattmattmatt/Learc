@@ -1,6 +1,6 @@
 /* Dive Dodge — the foe dive-bombs from above. Red zones flash where it's about
    to slam — DRAG out of them before impact! Survive the barrage to win. */
-import { el, clamp, loop, rand, sfx, buzz, floatText, petImg, S } from '../util.js';
+import { el, clamp, loop, rand, sfx, buzz, floatText, petImg, S } from '../../util.js';
 
 export default {
   id: 'divedodge', name: 'Dive Dodge', icon: '☄️',

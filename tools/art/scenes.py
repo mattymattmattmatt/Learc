@@ -1,11 +1,11 @@
 """scenes.py — environment plates.
-   blender -b --python scenes.py -- <title|land|sea|sky|king|captured|win|landcourt|kingcourt> <p|l> [scale%] [spp]"""
+   blender -b --python scenes.py -- <title|land|sea|sky|king|captured|win|landcourt|seacourt|skycourt|kingcourt> <p|l> [scale%] [spp]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from lib import _img
 a = sys.argv[sys.argv.index('--') + 1:]; which, asp = a[0], a[1]; pc = int(a[2]) if len(a) > 2 else 100; spp = int(a[3]) if len(a) > 3 else 40
 COURT = which.endswith('court')             # the same sets from the fighters' camera, for the 3D duels
-base = dict(captured='king', win='title', landcourt='land', kingcourt='king').get(which, which)   # story scenes are staged on the same sets
+base = dict(captured='king', win='title', landcourt='land', seacourt='sea', skycourt='sky', kingcourt='king').get(which, which)   # story scenes are staged on the same sets
 P = asp == 'p'; W, H = ((1080, 1920) if P else (1920, 1080)) if not COURT else ((1296, 2304) if P else (2304, 1296)); out = f'{OUT}/plates/{which}_{asp}.png'
 
 def setup(**k):
@@ -138,7 +138,7 @@ elif base == 'sea':
         x = -9 + i * 2.3 + rd.uniform(-.8, .8); w = rd.uniform(.35, 1.0); m = bpy.data.materials.new('shaft'); m.use_nodes = True; nt = m.node_tree; nn = nt.nodes; nn.clear(); em = nn.new('ShaderNodeEmission'); em.inputs[0].default_value = (.5, .95, 1, 1); em.inputs[1].default_value = .65; tp = nn.new('ShaderNodeBsdfTransparent'); mx = nn.new('ShaderNodeMixShader'); uv = nn.new('ShaderNodeTexCoord'); sp = nn.new('ShaderNodeSeparateXYZ'); nt.links.new(uv.outputs['Generated'], sp.inputs[0])
         pg = nn.new('ShaderNodeMath'); pg.operation = 'PINGPONG'; pg.inputs[1].default_value = .5; nt.links.new(sp.outputs[0], pg.inputs[0]); mu = nn.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; nt.links.new(pg.outputs[0], mu.inputs[0]); nt.links.new(sp.outputs[2], mu.inputs[1]); mq = nn.new('ShaderNodeMath'); mq.operation = 'MULTIPLY'; mq.inputs[1].default_value = .26; nt.links.new(mu.outputs[0], mq.inputs[0]); nt.links.new(mq.outputs[0], mx.inputs[0]); nt.links.new(tp.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); oo = nn.new('ShaderNodeOutputMaterial'); nt.links.new(mx.outputs[0], oo.inputs[0])
         y = 11 + rd.uniform(-3, 9); q = mesh('shaft', [(x - w * 1.6, y, -1), (x + w * 2.2, y, -1), (x + w + 3, y, 20), (x - w + 3, y, 20)], [(0, 1, 2, 3)], m); q.visible_shadow = False; q.visible_diffuse = False
-    camera((0, -11.5, 4.0) if P else (0, -11, 3.2), (0, 9, 4.5 if P else 3.5), 21 if P else 28)
+    court_camera() if COURT else camera((0, -11.5, 4.0) if P else (0, -11, 3.2), (0, 9, 4.5 if P else 3.5), 21 if P else 28)
     finish(out, (.012, .16, .23), 10, 60, .86, 0, .42, thresh=.9, sat=1.12, lift=(.965, .985, .995), gain=(1.0, 1.04, 1.02))
 
 elif base == 'sky':
@@ -165,8 +165,8 @@ elif base == 'sky':
         x = rd.uniform(-70, 70); y = rd.uniform(24, 150); r = rd.uniform(2.5, 6) * (1 + y / 70); o = sphere(r, (x, y, -7.5 + max(0, y - 40) * .055 + rd.uniform(-1.5, 2.0)), cm, (1.5, 1.1, .62), 26); displace(o, r * .42, r * .42, sub=1)
     for s in (-1, 1):
         for i in range(16): r = rd.uniform(1.2, 2.6); o = sphere(r, (s * rd.uniform(8, 17), rd.uniform(-2, 12), -5.5 + rd.uniform(-1.5, 1)), cm, (1.4, 1.1, .65), 26); displace(o, r * .42, r * .4, sub=1)
-    camera((0, -11.5, 4.2) if P else (0, -11, 3.3), (0, 9, 4.9 if P else 4.0), 21 if P else 27)
-    finish(out, (.50, .62, .82), 22, 190, .52, .0, .32, sat=1.12, lift=(.97, .975, 1.0), gain=(1.03, 1.0, .98), beams=((.68, .52) if P else (.42, .61), .45 if P else .3, .06))
+    court_camera() if COURT else camera((0, -11.5, 4.2) if P else (0, -11, 3.3), (0, 9, 4.9 if P else 4.0), 21 if P else 27)
+    finish(out, (.50, .62, .82), 22, 190, .52, .0, .32, sat=1.12, lift=(.97, .975, 1.0), gain=(1.03, 1.0, .98), beams=None if COURT else ((.68, .52) if P else (.42, .61), .45 if P else .3, .06))
 
 elif base == 'king':
     setup(exposure=.35); world_color((.030, .028, .045), 1); bl = pbr('Marble016', .22, tint=(.95, .88, .88), rough=.55, coat=.4, ao=.4, name='blackmarble'); g = gold(.7); dk = pbr('castle_wall_slates', .30, tint=(.34, .30, .34), ao=.6, name='hallwall'); red = principled('kred', (.32, .012, .012), .45, coat=.3, bump=(8, .1))

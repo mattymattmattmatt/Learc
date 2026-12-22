@@ -2,7 +2,7 @@
    Clubbo smashes giant stone slabs that drop from above; each has a single
    GAP. DRAG left/right so you're lined up with the gap when the slab reaches
    you. Thread enough slabs to win; they fall faster and the gaps shrink. */
-import { el, loop, clamp, rand, sfx, buzz, floatText, petImg, S } from '../util.js';
+import { el, loop, clamp, rand, sfx, buzz, floatText, petImg, S } from '../../util.js';
 
 export default {
   id: 'slabgap', name: 'Slab Squeeze', icon: '🪨',

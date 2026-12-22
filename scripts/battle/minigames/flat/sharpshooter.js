@@ -1,7 +1,7 @@
 /* Sharpshooter — a flying-target gallery. TAP to fire at the clay disks as
    they arc across. Six shots per clip, then a quick reload. Hit your quota
    before time runs out — and don't shoot the bombs! */
-import { el, clamp, loop, rand, sfx, buzz, sparkle, floatText, S } from '../util.js';
+import { el, clamp, loop, rand, sfx, buzz, sparkle, floatText, S } from '../../util.js';
 
 export default {
   id: 'sharpshooter', name: 'Sharpshooter', icon: '🎯',
