@@ -308,6 +308,9 @@ img{-webkit-user-drag:none;}
 .spark{position:absolute;translate:-50% -50%;font-size:1.25rem;pointer-events:none;z-index:8;animation:spark .7s ease-out forwards;} @keyframes spark{0%{opacity:1;transform:translate(-50%,-50%) scale(.5)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.15) rotate(60deg)}}
 
 /*══════════════ SMALL PORTRAIT PHONES ══════════════*/
+@media (orientation:portrait){
+  .ending{background:#1b0f0e;} .ending>.p-win{bottom:auto;height:37%;background-position:46% 100%;} .ending>.p-win::after{background:linear-gradient(180deg,rgba(10,8,8,.25),transparent 30%,transparent 78%,#1b0f0e);}
+}
 @media (orientation:portrait) and (max-height:720px){
   .map-foot .region-name{font-size:1.45rem;} .map-foot .map-blurb{display:none;}
   .home-cast{height:27vh;} .home .logo{width:min(66vw,34vh);} .dock-b{min-height:76px;} .dock-b .g{width:36px;height:36px;} .home-menu{gap:7px;} .home-cast{bottom:calc(max(14px,var(--sb)) + 262px);}
