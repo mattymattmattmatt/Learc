@@ -18,7 +18,7 @@ const build = rig({ id: 'quickdraw', set: 'land', foe: 2.7, hero: 1.8, bar: (d, 
     while (!G.over) {
       round++; G.state = 'wait'; await split(); await shuffle(); if (round === 1) H.tip('Wait for the gold flash'); await G.pass(rand(.35, 1.3));
       let f = round < 3 ? (round === 2 ? 1 : 0) : Math.random() < .35 + .3 * G.k ? 1 + (Math.random() < G.k * .7) : 0; while (f--) { const a = trio[rand(3) | 0]; eye(a, RED, 1.1); a.thump(5); S.tick(); if (round === 2) H.tip('Red is a trick: hold still'); await G.pass(rand(.45, 1)); }
-      gold = trio[rand(3) | 0]; T = G.mix(1.15, .56); t0 = A.time; G.state = 'strike'; eye(gold, GOLD, 1.9); gold.flash(0xffe08a, .6); gold.thump(6); A.emit({ k: 'ring', ...gold.at, s: .6, s1: 2.6, life: .5, c: GOLD }); S.drawSignal(); H.tip('Tap him!');
+      gold = trio[rand(3) | 0]; T = G.mix(1.32, .56); t0 = A.time; G.state = 'strike'; eye(gold, GOLD, 1.9); gold.flash(0xffe08a, .6); gold.thump(6); A.emit({ k: 'ring', ...gold.at, s: .6, s1: 2.6, life: .5, c: GOLD }); S.drawSignal(); H.tip('Tap him!');
       const mine = gold; await G.pass(T); if (G.state === 'strike' && gold === mine) await punish('Too slow'); while (G.state === 'busy') await G.pass(.05); await G.pass(G.mix(.4, .2));
     }
   }

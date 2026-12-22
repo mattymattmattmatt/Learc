@@ -8,7 +8,7 @@ import flat from './flat/pedalrace.js';
 
 const build = rig({ id: 'pedalrace', set: 'land', foe: 2.1, hero: 1.7, bar: d => d <= 3 ? 3 : 4, won: 'You win!' }, G => {
   const { A, H, hero, foe } = G, LAP = 30, CZ = -1.55, RX = Math.min(4.6, A.bounds(CZ) * .86), RZ = Math.min(3.3, G.HZ - CZ - .15), trike = A.prop('trike', { s: 1.0 }), pads = H.pads('Left', 'Right'), toys = [];
-  let s = 0, v = 0, b = 0, bv = 0, last = 0, drop = 2.6, ahead = true, lap = 0, blap = 0, told = false, stun = 0; const swipe = new Map(); const need = 2.7 + .34 * G.d;           // taps a second that match him
+  let s = 0, v = 0, b = 0, bv = 0, last = 0, drop = 2.6, ahead = true, lap = 0, blap = 0, told = false, stun = 0; const swipe = new Map(); const need = 2.2 + .36 * G.d;           // taps a second that match him
   const line = A.mark('lane', { x: 0, z: CZ + RZ, w: 1.7, len: .5, c: GOLD, hold: true, a: .9 }); line.p = 1; const at = (u, k = 1) => { const a = u / LAP * 6.2832; return { x: Math.sin(a) * RX * k, z: CZ + Math.cos(a) * RZ * k, f: Math.atan2(Math.cos(a) * RX, -Math.sin(a) * RZ) }; };
   hero.lock = foe.lock = true; const place = (a, u, k) => { const p = at(u, k); a.x = p.x; a.z = p.z; a.face = p.f; }; place(hero, 0, 1); place(foe, 1.2, .62); hero.turn = hero.face; foe.turn = foe.face; A.jump({ x: 2, y: -5, z: -4, ly: .5 }); A.cam({ y: .6, z: .2 }, 1.4);
   const pedal = side => { if (stun > 0) return; pads.tap(side < 0 ? 0 : 1); if (side === last) { v *= .72; S.bad(); hero.sway = .12; A.after(.25, () => { hero.sway = 0; }); return; } last = side; v += 1.32; S.pedal(); buzz(6); hero.thump(-2.4); A.dust(hero, 2, 2, .3); pads.on(side < 0 ? 0 : 1, false); pads.on(side < 0 ? 1 : 0, true); };
@@ -22,8 +22,8 @@ const build = rig({ id: 'pedalrace', set: 'land', foe: 2.1, hero: 1.7, bar: d =>
         if (s >= (lap + 1) * LAP) { lap++; A.emit({ k: 'ring', x: hero.x, y: .6, z: hero.z, s: .5, s1: 3, life: .5, c: GOLD }); const l = G.N - lap; if (G.score(1, { at: foe.at, big: .8 })) return; H.call(l === 1 ? 'Last lap!' : l + ' laps left', 'gold'); }
         if (b >= (blap + 1) * LAP) { blap++; if (blap >= G.N) { H.call('He wins!', 'bad'); return G.lose(); } }
         if ((gap > 0) !== ahead && Math.abs(gap) > .6) { ahead = gap > 0; if (A.time > 3) { A.text(hero.at, ahead ? 'You take the lead!' : 'He passes!', ahead ? 'good' : 'bad'); ahead ? S.combo() : sfx(G.ctx.foe.sfx, .3); } }
-        drop -= dt; if (drop <= 0) { drop = G.mix(3.4, 1.9) * rand(.8, 1.25); toy(); }
-        for (const t of toys.slice()) { if (t.t < 1) continue; if (Math.abs(t.u - s) < .5 && hero.y < .42) { done(t); const at = { x: hero.x, y: .4, z: hero.z }; S.bomb(); A.burst(at, { k: 'glow', n: 8, v: 4, s: .7, life: .3, c: 0xff8a3a }); A.debris(at, 5, 5); G.hurt(); v *= .25; stun = .35; } else if (s > t.u + 1.2) { S.ropePass(); A.text(hero.at, 'Clear!', 'good'); done(t); } }
+        drop -= dt; if (drop <= 0) { drop = G.mix(4.8, 1.9) * rand(.8, 1.25); toy(); }
+        for (const t of toys.slice()) { if (t.t < 1) continue; if (Math.abs(t.u - s) < Math.min(.5, .12 + v * .07) && hero.y < .42) { done(t); const at = { x: hero.x, y: .4, z: hero.z }; S.bomb(); A.burst(at, { k: 'glow', n: 8, v: 4, s: .7, life: .3, c: 0xff8a3a }); A.debris(at, 5, 5); G.hurt(); v *= .25; stun = .35; } else if (s > t.u + 1.2) { S.ropePass(); A.text(hero.at, 'Clear!', 'good'); done(t); } }
       }
       if (G.over) return; place(hero, s, 1); place(foe, b, .62); hero.vx = 0; const run = Math.min(1, v / 5); hero.ph += dt * (6 + v * 1.6); if (!G.airborne) hero.y = Math.abs(Math.sin(hero.ph)) * .16 * run; foe.y = .64; foe.tilt = -.08; hero.tilt = -.10 * run; const sh = 1 + .02 * Math.sin(A.time * 40);
       trike.position.set(foe.x, .0 + .02 * Math.sin(A.time * 31), foe.z); trike.rotation.set(0, foe.turn, .05 * Math.sin(A.time * 6)); trike.scale.setScalar(sh); if (Math.random() < dt * 16) { A.dust(foe, 1, 1.6, .3); if (v > 4) A.dust(hero, 1, 1.6, .3); }
