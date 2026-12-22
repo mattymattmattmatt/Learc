@@ -4,7 +4,7 @@
    audio) is cache-first with a background refresh. Bump CACHE on breaking
    changes to flush old caches. */
 
-const CACHE = 'botr-v22';
+const CACHE = 'botr-v23';
 
 const CORE = [
   './',
@@ -28,6 +28,7 @@ const CORE = [
   'scripts/battle/viewer.js',
   'scripts/battle/art.js',
   'scripts/battle/stage3d.js',
+  'scripts/battle/arena3d.js',
   'scripts/battle/mapdata.js',
   'scripts/vendor/three.module.min.js',
   'scripts/vendor/three.core.min.js',
@@ -39,6 +40,10 @@ const CORE = [
   'scripts/vendor/libs/meshopt_decoder.module.js',
   'scripts/battle/minigames/index.js',
   'scripts/battle/minigames/stage.js',
+  'scripts/battle/minigames/live.js',
+  'scripts/battle/minigames/flat/dodge.js',
+  'scripts/battle/minigames/flat/powerstrike.js',
+  'scripts/battle/minigames/flat/bossduel.js',
   'scripts/battle/minigames/quickdraw.js',
   'scripts/battle/minigames/tugofwar.js',
   'scripts/battle/minigames/powerstrike.js',

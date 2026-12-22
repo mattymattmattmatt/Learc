@@ -1,14 +1,17 @@
 """scenes.py — environment plates.
-   blender -b --python scenes.py -- <title|land|sea|sky|king> <p|l> [scale%] [spp]"""
+   blender -b --python scenes.py -- <title|land|sea|sky|king|captured|win|landcourt|kingcourt> <p|l> [scale%] [spp]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from lib import _img
 a = sys.argv[sys.argv.index('--') + 1:]; which, asp = a[0], a[1]; pc = int(a[2]) if len(a) > 2 else 100; spp = int(a[3]) if len(a) > 3 else 40
-base = dict(captured='king', win='title').get(which, which)   # story scenes are staged on the same sets
-P = asp == 'p'; W, H = (1080, 1920) if P else (1920, 1080); out = f'{OUT}/plates/{which}_{asp}.png'
+COURT = which.endswith('court')             # the same sets from the fighters' camera, for the 3D duels
+base = dict(captured='king', win='title', landcourt='land', kingcourt='king').get(which, which)   # story scenes are staged on the same sets
+P = asp == 'p'; W, H = ((1080, 1920) if P else (1920, 1080)) if not COURT else ((1296, 2304) if P else (2304, 1296)); out = f'{OUT}/plates/{which}_{asp}.png'
 
 def setup(**k):
     s = reset(W, H, spp, look='AgX - High Contrast', **k); s.render.resolution_percentage = pc; s.cycles.adaptive_threshold = .05; s.cycles.max_bounces = 5; s.cycles.transparent_max_bounces = 8; return s
+# the 3D duels rebuild exactly this camera (scripts/battle/arena3d.js, VIEW)
+def court_camera(): camera((0, -10.5, 9.4) if P else (0, -11.5, 7.0), (0, 6.5, 1.4) if P else (0, 6, 1.0), 19 if P else 27)
 def paved(mat, r=9, cx=0, cy=0, z=0, rings=5, seed=1, medal=None):
     """circular courtyard of individually cut wedges"""
     rd = random.Random(seed); lathe([(0, 0), (r + .5, 0), (r + .5, -.4), (0, -.4)], (cx, cy, z - .05), pbr('dark_rock', .6, tint=(.5, .5, .5), name='grout'), 64)
@@ -80,8 +83,8 @@ elif base == 'land':
     av = lambda x, y: math.hypot(x, y - 1.6) < 8.2 or (y > 10.6 and abs(x) < 6.6)
     scatter(['fern_02'], (-13, 13, -7, 14), 90, 1, (1.3, 2.6), hf, av); scatter(['calathea_orbifolia_01', 'anthurium_botany_01'], (-12, 12, -7, 13), 80, 2, (1.5, 2.8), hf, av); scatter(['pachira_aquatica_01'], (-12, 12, -5, 14), 30, 3, (1.4, 2.4), hf, av)
     scatter(['rock_moss_set_01', 'rock_moss_set_02'], (-13, 13, -7, 14), 26, 4, (.35, .8), lambda x, y: hf(x, y) - .2, av); scatter(['grass_medium_01'], (-11, 11, -7, 13), 160, 5, (1.6, 3), hf, av)
-    camera((0, -11.5, 4.0) if P else (0, -11, 3.2), (0, 9, 4.3 if P else 3.4), 21 if P else 28)
-    finish(out, (.62, .74, .50), 15, 85, .50, .05, .32, sat=1.12, gain=(1.02, 1.01, .95), lift=(.97, .985, .975), beams=((.12, 1.02), .55, .10))
+    court_camera() if COURT else camera((0, -11.5, 4.0) if P else (0, -11, 3.2), (0, 9, 4.3 if P else 3.4), 21 if P else 28)
+    finish(out, (.62, .74, .50), 15, 85, .50, .05, .32, sat=1.12, gain=(1.02, 1.01, .95), lift=(.97, .985, .975), beams=None if COURT else ((.12, 1.02), .55, .10))
 
 elif base == 'sea':
     setup(exposure=.45); world_color((.014, .15, .21), 1.0); sun((.12, .30, -.95), 5.5, (.55, .95, 1.0), .05); area((0, -10, 10), (0, 6, 0), 1500, (.45, .9, 1), 9)
@@ -188,11 +191,14 @@ elif base == 'king':
     th.append(extrude(smoothpoly([(-1.25, 0), (1.25, 0), (1.45, 1.6), (1.15, 2.9), (.55, 3.6), (0, 4.4), (-.55, 3.6), (-1.15, 2.9), (-1.45, 1.6)], 8), .35, g, .08, (0, .9, .8), (math.pi / 2, 0, 0))); th.append(extrude(smoothpoly([(-.95, .3), (.95, .3), (1.1, 1.6), (.82, 2.7), (.3, 3.2), (-.3, 3.2), (-.82, 2.7), (-1.1, 1.6)], 8), .25, red, .1, (0, .72, .9), (math.pi / 2, 0, 0)))
     for i in range(13): a0 = (i - 6) * .235; L = 4.3 - abs(i - 6) * .22; o = extrude([(-.16, 0), (.16, 0), (.24, L * .72), (0, L), (-.24, L * .72)], .1, g if i % 2 == 0 else iron(1), .04, (0, 1.25, 2.5), (math.pi / 2, -a0 * 1.0, 0)); th.append(o)
     for s in (-1, 1): th += [box((.45, 1.7, .9), (s * 1.42, -.05, 1.35), g, .1), sphere(.32, (s * 1.42, -.95, 1.85), g, seg=24)]
-    parent(th, T); area((0, 9, 9), (0, 18.4, 3.5), 2600, (1, .78, .5), 1.6); area((0, 22.6, 5), (0, 19, 4), 900, (1, .2, .06), 5)
+    parent(th, T)
+    if COURT: [bpy.data.objects.remove(o, do_unlink=True) for o in list(bpy.data.objects) if o in th]   # Glob brings his own
+    area((0, 9, 9), (0, 18.4, 3.5), 2600, (1, .78, .5), 1.6); area((0, 22.6, 5), (0, 19, 4), 900, (1, .2, .06), 5)
     for s in (-1, 1):
         put('gothic_statue', (s * 4.6, 12.9, .0), 1.9, -s * .35); 
         for y in (6.0, 10.5): lathe([(.0, 0), (.5, 0), (.5, .12), (.16, .24), (.12, 1.1), (.3, 1.3), (.66, 1.6), (.72, 1.72), (.6, 1.68), (0, 1.5)], (s * 5.2, y, .1), brass(1.2), 36); flame((s * 5.2, y, 1.65), 1.15, 330)
     area((0, -8, 10), (0, 4, 0), 700, (.55, .62, 1), 6)
+    if COURT: area((0, -7, 11), (0, .5, 0), 1500, (1, .70, .55), 7)
     if which == 'captured':
         creature('kingglob', (0, 15.6, 1.45), size=4.6); area((0, 6, 7), (0, 15.6, 3.4), 900, (1, .85, .7), 2)
         gg = brass(1); vio = principled('spell', (.4, .1, .9), .4, emit=(.36, .06, 1), emit_s=5)
@@ -202,5 +208,5 @@ elif base == 'king':
             torus(1.12, .05, (x, y, 1.5), gg, a=48, b=8); torus(.16, .04, (x, y, 2.95), gg, (math.pi / 2, 0, 0), 24, 8); point((x, y - 1.6, 1.8), 90, (.8, .7, 1), .4)
     for o in bpy.context.scene.objects:
         if o.type == 'LIGHT' and o.data.type == 'AREA' and o.location.y < 5: o.visible_glossy = False
-    camera((0, -11.5, 4.2) if P else (0, -10.6, 3.3), (0, 9, 4.8 if P else 3.9), 21.5 if P else 28)
+    court_camera() if COURT else camera((0, -11.5, 4.2) if P else (0, -10.6, 3.3), (0, 9, 4.8 if P else 3.9), 21.5 if P else 28)
     finish(out, (.16, .03, .02), 14, 60, .45, 0, .34, thresh=1.6, sat=1.05, lift=(.965, .96, .985))

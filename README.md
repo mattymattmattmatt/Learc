@@ -58,12 +58,12 @@ to the creature that uses it.
 | 🪢 **Tug of War** | mashing — pull the rope to your side |
 | 🪃 **Slingshot** | physics — pull back, aim the arc, fling stones at the foe |
 | 🌟 **Swipe Strike** | gesture — swipe the way each arrow points |
-| 🎯 **Power Strike** | timing — stop the slider on the bullseye to KO the foe's HP |
+| 🎯 **Iron Jaw** (live 3D) | sidestep or jump the bites, then hold and let go on the gold to break the armour |
 | 🔋 **Charge Shot** | hold & release inside the golden band |
 | 🧠 **Memory Echo** | memory — repeat the rune pattern (Simon) |
 | 🔫 **Sharpshooter** | aim — shoot flying targets, manage ammo & reloads |
 | 🪵 **Log Roll** | reflex — tap left/right to stay on the tipping log over the crocs |
-| 🌀 **Dodge!** | dexterity — drag the bubble to dodge the barrage |
+| 🔥 **Ember Dance** (live 3D) | run the temple court; near misses fill your spirit, then leap in and break a bond of the spell |
 | 💥 **Target Blitz** | speed — tap the orbs, avoid the bombs |
 | 🎸 **Rhythm Rush** | lane-tapping — play the falling notes and hear the tune |
 | 🛑 **Freeze!** | red-light/green-light — hold to creep, freeze when the eye opens |
@@ -192,6 +192,8 @@ designs drive the whole game.
 | `scripts/battle/util.js` | audio, RNG, countdown, FX helpers |
 | `scripts/battle/art.js` | where every picture lives; swaps emoji for the game's own icons |
 | `scripts/battle/stage3d.js` | the live 3D creatures on menus, intros and results |
+| `scripts/battle/arena3d.js` | the live 3D duel engine: projected set, actors, particles, warning marks, camera, quality steps |
+| `scripts/battle/minigames/live.js` | wraps a 3D duel with its flat version (`minigames/flat/`), used on data-saver, without WebGL or when a phone cannot keep up |
 | `scripts/battle/mapdata.js` | podium positions on the map boards (generated) |
 | `styles/realm.css` | type, buttons, panels and every menu screen |
 | `styles/games.css` | the duels |

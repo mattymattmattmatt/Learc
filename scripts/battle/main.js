@@ -63,7 +63,7 @@ function playBattleMusic(entry) {
 }
 
 /* the "how to earn 3 stars" line shown on every battle intro card */
-const star3Line = gameId => `<div class="bi-star3"><span class="bi-s3stars">★★★</span><span>${star3Of(gameId)}</span></div>`;
+const star3Line = gameId => `<div class="bi-star3"><span class="bi-s3stars">★★★</span><span>${getGame(gameId).star3 || star3Of(gameId)}</span></div>`;
 
 /* the fight card shared by every duel: who, with what, and how to win */
 const gameCard = (game, howto, proj, attack) => `
@@ -88,6 +88,8 @@ const duelScreen = ({ scene, id, name, epithet, cls = '', style = '', over = '',
         <div class="bi-actions">${buttons}</div>
       </div>
     </div>`;
+/* the live 3D duels fetch their models while the card is being read */
+const warm = (entry, foe, heroId = state.heroId) => { const g = getGame(entry.game), hero = getPet(heroId); if (g.preload && hero) g.preload({ hero, foe }); };
 /* the outcome of a duel */
 const resultScreen = ({ scene, id, cls, title, enter, stars = false, line, sub = '', buttons }) => `
     <div class="screen result ${cls} theme-${scene}">
@@ -441,6 +443,7 @@ function screenBattleIntro() {
     buttons: `<button class="btn btn-go" id="begin">Begin Battle</button>
         <button class="btn-link" id="back">Back to map</button>`
   }));
+  warm(entry, foe);
   byId('begin').onclick = () => runBattle(entry, foe);
   byId('back').onclick = () => screenMap();
 }
@@ -461,6 +464,7 @@ function screenRematchIntro(entry, ri) {
     buttons: `<button class="btn btn-go" id="begin">Rematch</button>
         <button class="btn-link" id="back">Back to map</button>`
   }));
+  warm(entry, foe);
   byId('begin').onclick = () => runRematch(entry, backRi);
   byId('back').onclick = () => screenMap(backRi);
 }
@@ -507,13 +511,15 @@ async function runBattle(entry, foeDisp, opts = {}) {
   const arena = byId('arena');
   playBattleMusic(entry);
   sfx(foeDisp.sfx, 0.7);
-  await countdown(arena, opts.goWord || 'FIGHT!');
   const game = getGame(entry.game);
+  // practice picks an exact level, so it skips the story-mode scaling
+  const difficulty = opts.rawDiff ? entry.difficulty : effDiff(entry.difficulty);
+  const ctx = { difficulty, hero, foe: foeDisp, theme: entry.theme || {}, aspect: opts.aspect };
+  if (game.prepare) await game.prepare(arena, ctx);      // the live duels build their arena first
+  await countdown(arena, opts.goWord || 'FIGHT!');
   let res;
   try {
-    // practice picks an exact level, so it skips the story-mode scaling
-    const difficulty = opts.rawDiff ? entry.difficulty : effDiff(entry.difficulty);
-    res = await game.play(arena, { difficulty, hero, foe: foeDisp, theme: entry.theme || {}, aspect: opts.aspect });
+    res = await game.play(arena, ctx);
   } catch (e) {
     console.error('minigame error', e);
     res = { win: false, stars: 1 };
@@ -663,6 +669,7 @@ function startBossFight(entry, bm) {
 
 /* ════════ EVIL KING GLOB (final) ════════ */
 function screenGlobIntro() {
+  warm(currentFoe(), GLOB);
   S.fanfare();                        // a regal sting announces the King
   setTimeout(() => playMusic('glob.mp3', 0.3), 200);
   setTimeout(() => sfx(GLOB.sfx, 0.8), 120);          // Glob's voice
@@ -867,6 +874,7 @@ function screenGauntletRound() {
     buttons: `<button class="btn btn-go" id="begin">Fight</button>
         <button class="btn-link" id="bail">Retire and bank your score</button>`
   }));
+  warm(G.cur, foe, G.heroId);
   byId('begin').onclick = () => runGauntletBattle();
   byId('bail').onclick = () => screenGauntletOver();
 }

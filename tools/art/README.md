@@ -30,3 +30,11 @@ the materials, lights and import helpers.
 The land scenes need about 4 GB of memory each. After changing any art, run
 `ship.mjs`, then `python3 tools/art/precache.py`, and raise `CACHE` in
 `service-worker.js` so players get the new files.
+
+## 3D duel sets and props
+
+- `scenes.py -- landcourt|kingcourt p|l` renders a set from the fighters' camera. `court_camera()` must match `VIEW` in
+  `scripts/battle/arena3d.js`, which projects the plate back on to a floor and a back wall. Save as
+  `assets/art/plates/court-<land|king>_<p|l>.webp`.
+- `props.py` models the boulder, ember, stone fangs, armour plate, crown, gem and pillar and bakes them to one atlas;
+  `props.mjs` compresses the result to `assets/art/models/props.glb`.

@@ -35,6 +35,11 @@ async function boot() {
   return T;
 }
 
+/* the duel arena (arena3d.js) borrows the renderer, the models and the breathing */
+export const held = new Set();              // models a duel is using: never evicted
+export const canLive = () => !dead && !thrifty;
+export async function core() { const t = await boot(); return { ...t, renderer, env, load, animate, MOVE, calm, shadowTex }; }
+
 function animate(mat, geo, u) {
   geo.computeBoundingBox();
   const b = geo.boundingBox;
@@ -65,8 +70,8 @@ function load(id) {
     models.set(name, new Promise((ok, no) => T.loader.load(stageModel(id), g => ok(g.scene), undefined, no))
       .catch(e => { models.delete(name); throw e; }));
     if (models.size > 7) {                    // keep only the last few in memory
-      const [old, p] = models.entries().next().value; models.delete(old);
-      if (![...slots].some(s => s.names.includes(old))) p.then(free).catch(() => {});
+      const [old, p] = [...models].find(([n]) => !held.has(n)) || [...models][0]; models.delete(old);
+      if (!held.has(old) && ![...slots].some(s => s.names.includes(old))) p.then(free).catch(() => {});
     }
   }
   return models.get(name);
