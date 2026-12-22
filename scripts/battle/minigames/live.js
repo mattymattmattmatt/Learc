@@ -50,11 +50,13 @@ function controls(arena, { down, move, up, keys, multi }) {
 export const rig = (o, make) => async (area, ctx) => {
   const d = ctx.difficulty, val = v => typeof v === 'function' ? v(d, ctx) : v, N = val(o.hp) || 0, hearts = val(o.hearts) || 0;
   const A = await openArena(area, { set: val(o.set), hero: ctx.hero, foe: ctx.foe, foeSize: val(o.foe) || 3.6, heroSize: o.hero || 1.7, more: true }); if (!A) return null;
-  const { hero, foe } = A, H = hud(A, ctx, { hearts, bar: N, time: o.time, tally: o.tally, low: val(o.low) }); let finish, C = null, game = null, off = () => {}, view = {}, fits = [], w0 = 0, h0 = 0, refit = 0;
+  const { hero, foe } = A, H = hud(A, ctx, { hearts, bar: N, time: o.time, tally: o.tally, low: val(o.low) }); let finish, C = null, game = null, off = () => {}, view = {}, fits = [], boxes = {}, w0 = 0, h0 = 0, refit = 0;
   const G = { A, H, ctx, d, hero, foe, hp: hearts, left: N, state: 'count', over: false, live: false, HZ: Math.min(1.9, A.zMax() - .5),
     tween: (t, fn) => new Promise(r => A.tween(t, p => { if (!G.over) fn(p); }).then(() => { if (!G.over) r(); })), pass: t => G.tween(t, () => {}),
     after: (t, fn) => A.after(t, () => { if (!G.over) fn(); }),
     set(a, x, z, y = 0) { Object.assign(a, { x, z, y, tx: x, tz: z, vx: 0, vz: 0 }); a.g.visible = true; return a; }, face() { hero.lookAt(foe.x, foe.z); foe.lookAt(hero.x, hero.z); },
+    /* how big a prop is at scale 1 */
+    box(name) { return boxes[name] ||= (() => { const g = A.prop(name, { s: 1 }), b = new A.THREE.Box3().setFromObject(g), r = { w: b.max.x - b.min.x, h: b.max.y - b.min.y, d: b.max.z - b.min.z, cy: (b.max.y + b.min.y) / 2 }; A.drop(g); return r; })(); },
     size(a, s) { const k = s / a.size; a.size = s; a.k *= k; a.h *= k; a.r *= k; },
     /* carry a body through the air to x, z */
     leap(a, x, z, t = .3, up = 1, y1 = 0) { const x0 = a.x, y0 = a.y, z0 = a.z, was = a.lock; a.lock = true; return A.tween(t, p => { a.x = x0 + (x - x0) * p; a.z = z0 + (z - z0) * p; a.y = y0 + (y1 - y0) * p + Math.sin(Math.PI * p) * up; if (p === 1) { Object.assign(a, { tx: x, tz: z, vx: 0, vz: 0, lock: was }); a.thump(-4); } }); },
@@ -85,6 +87,7 @@ export const rig = (o, make) => async (area, ctx) => {
   async function win(stars) {
     if (G.over) return; G.over = true; G.state = 'won'; H.tip(''); H.low.classList.add('gone'); A.slow(.18, .6); H.call(o.won || 'Spell broken!', 'gold'); foe.rim(VIOLET, 0); foe.rimK = 0; foe.sway = 0; foe.crouch = 0; S.crystalBurst(); buzz(40); A.burst(foe.at, { k: 'spark', n: 46, v: 13, s: .42, life: .8, c: 0xb46bff, drag: 2.4 }); A.burst(foe.at, { k: 'glow', n: 24, v: 6, s: .5, life: 1, c: GOLD, drag: 2 }); A.emit({ k: 'ring', ...foe.at, s: 1, s1: 7, life: .7, c: 0xd9a8ff });
     off(true); hero.lock = foe.lock = true; hero.pin = foe.pin = false; hero.tilt = foe.tilt = hero.crouch = 0; hero.ghost = 0; const h = { x: hero.x, y: hero.y, z: hero.z }, f = { x: foe.x, y: foe.y, z: foe.z }, hs = hero.size, fs = foe.size, fz = -3.4, hz = Math.min(.9, G.HZ), hx = Math.min(1.5, A.bounds(hz) * .46), fx = -hx * .35;
+    if (game.end) { await game.end(); return done(true, stars); }
     await A.tween(.6, p => { const e = p * p * (3 - 2 * p), j = Math.sin(Math.PI * p); hero.x = h.x + (hx - h.x) * e; hero.z = h.z + (hz - h.z) * e; hero.y = h.y * (1 - e) + j * .9; foe.x = f.x + (fx - f.x) * e; foe.z = f.z + (fz - f.z) * e; foe.y = f.y * (1 - e) + j * .8; G.size(hero, hs + (Math.max(hs, 1.7) - hs) * e); G.size(foe, fs + (Math.max(fs, 3.2) - fs) * e); }); hero.y = foe.y = 0; for (const a of [hero, foe]) { a.lock = false; a.tx = a.x; a.tz = a.z; a.vx = a.vz = 0; a.calmDown(); a.thump(-7); A.dust(a, 8, 3); }
     foe.lookAt(0, 9); hero.lookAt(0, 9); A.cam({ y: -3.7, z: -2.6, ly: .8 }, 2.6); hero.play('cheer'); foe.play('cheer'); S.good(); await A.tween(1.4, () => {}); done(true, stars);
   }

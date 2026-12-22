@@ -188,7 +188,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     q.tint = h => { m.color.set(h); m.emissive.set(h); }; return q;
   }
   /* a painted cut-out that always faces the camera: the little fish */
-  function sprite(file, size = 1) { const t = texL.load(`assets/art/icons/${file}.webp`); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.SpriteMaterial({ map: t, toneMapped: false }), q = new THREE.Sprite(m); q.scale.setScalar(size); scene.add(q); mats.push(m); (arena.trash ||= []).push(t); q.mat = m; return q; }
+  const pics = {}; function sprite(file, size = 1) { let t = pics[file]; if (!t) { t = pics[file] = texL.load(`assets/art/icons/${file}.webp`); t.colorSpace = THREE.SRGBColorSpace; (arena.trash ||= []).push(t); } const m = new THREE.SpriteMaterial({ map: t, toneMapped: false }), q = new THREE.Sprite(m); q.scale.setScalar(size); scene.add(q); mats.push(m); q.mat = m; return q; }
   const drop = g => { scene.remove(g); if (g.mat) { g.mat.dispose(); mats.splice(mats.indexOf(g.mat), 1); } };
   const RUB = 36, rubble = new THREE.InstancedMesh(kit.shard.geometry, kit.shard.material.clone(), RUB), bits = Array.from({ length: RUB }, () => ({ t: 0 })); let bitI = 0; rubble.frustumCulled = false; rubble.castShadow = true; scene.add(rubble); const kS = kit.shard.scale.x, m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(), hide = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < RUB; i++) rubble.setMatrixAt(i, hide);
   rubble.setColorAt(0, new THREE.Color(1, 1, 1));
