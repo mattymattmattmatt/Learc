@@ -617,7 +617,7 @@ function screenRegionClear(toKing = false) {
   const cleared = REGIONS[ri] || REGIONS[REGIONS.length - 1];
   const nextTxt = toKing ? 'The path to Glob’s Throne lies open.' : `Next: <b>${REGIONS[state.region].name}</b>`;
   const foes = (state.adventure.regions[ri] || { foes: [] }).foes;
-  const roster = foes.slice(0, 5).map(f => f.id).join(',');
+  const roster = foes.slice(0, innerHeight > innerWidth ? 3 : 5).map(f => f.id).join(',');
   const cheerer = foes.length ? getPet(foes[foes.length - 1].id) : null;
   const cheer = cheerer ? `“We stand with you, friend.” — <b>${cheerer.name}</b>` : '';
   show(`
