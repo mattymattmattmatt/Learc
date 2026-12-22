@@ -163,7 +163,7 @@ elif base == 'sky':
     for s in (-1, 1):
         for i in range(16): r = rd.uniform(1.2, 2.6); o = sphere(r, (s * rd.uniform(8, 17), rd.uniform(-2, 12), -5.5 + rd.uniform(-1.5, 1)), cm, (1.4, 1.1, .65), 26); displace(o, r * .42, r * .4, sub=1)
     camera((0, -11.5, 4.2) if P else (0, -11, 3.3), (0, 9, 4.9 if P else 4.0), 21 if P else 27)
-    finish(out, (.50, .62, .82), 22, 190, .52, .0, .32, sat=1.12, lift=(.97, .975, 1.0), gain=(1.03, 1.0, .98), beams=((.68, .52), .45, .06))
+    finish(out, (.50, .62, .82), 22, 190, .52, .0, .32, sat=1.12, lift=(.97, .975, 1.0), gain=(1.03, 1.0, .98), beams=((.68, .52) if P else (.42, .61), .45 if P else .3, .06))
 
 elif base == 'king':
     setup(exposure=.35); world_color((.030, .028, .045), 1); bl = pbr('Marble016', .22, tint=(.95, .88, .88), rough=.55, coat=.4, ao=.4, name='blackmarble'); g = gold(.7); dk = pbr('castle_wall_slates', .30, tint=(.34, .30, .34), ao=.6, name='hallwall'); red = principled('kred', (.32, .012, .012), .45, coat=.3, bump=(8, .1))
