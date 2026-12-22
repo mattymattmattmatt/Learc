@@ -219,8 +219,6 @@ export const STAR3 = {
 export const star3Of = id => STAR3[id] || 'Win with style';
 
 /* ── INTRO: the new tale ─────────────────────────────────────────── */
-export const STORY_CAPTURED = 'assets/img/Extra_Images/Captured.png';
-export const STORY_WIN = 'assets/img/Extra_Images/Win.png';
 
 export const INTRO = [
   'In the bright realm of Liitokala, twenty-four wondrous creatures were wished into being by the Heartspring — guardians born to keep the Land, the Sea and the Sky full of song.',

@@ -84,6 +84,9 @@ function shadowTex() {
   return (shade = new T.THREE.CanvasTexture(c));
 }
 
+/* how wide a box looks once it is turned */
+const spanOf = (z, a) => Math.abs(z.x * Math.cos(a)) + .7 * Math.abs(z.z * Math.sin(a));
+
 async function build(slot) {
   const { THREE } = await boot();
   const roots = await Promise.all(slot.ids.map(load));
@@ -98,11 +101,12 @@ async function build(slot) {
     m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); animate(o.material, o.geometry, u); o.material.emissiveIntensity = .9; o.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3()), k = 2 / Math.max(z.x, z.y, z.z);
     m.position.set(-c.x, -box.min.y, -c.z); const s = new THREE.Group(); s.add(m); s.scale.setScalar(k); g.add(s);
+    const turnOf = x => (TURN[name] ?? .4) * (x > 0 ? -.6 : 1);
     const place = slot.ids.length === 1 ? [0, 0, 1] : [[0, .35, 1], [-1.62, -.55, .92], [1.62, -.55, .92], [-2.9, -1.2, .8], [2.9, -1.2, .8]][i];
-    g.position.set(place[0], 0, place[1]); g.scale.setScalar(place[2]);
+    const turn = turnOf(place[0]); g.position.set(place[0], 0, place[1]); g.scale.setScalar(place[2]);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = .004; sh.scale.set(z.x * k * 1.25, Math.max(z.z * k, .9) * 1.35, 1); g.add(sh); scene.add(g);
-    return { g, s, sh, u, name, w: z.x * k, h: z.y * k, turn: (TURN[name] ?? .4) * (slot.ids.length > 1 && place[0] > 0 ? -.6 : 1), ph: i * 1.7, act: null };
+    return { g, s, sh, u, name, w: spanOf(z, turn) * k, h: z.y * k, turn, ph: i * 1.7, act: null };
   });
   slot.cam = new THREE.PerspectiveCamera(20, 1, .1, 60);
   const cv = slot.cv = document.createElement('canvas'); cv.className = 'live-cv'; slot.x = cv.getContext('2d'); slot.el.append(cv);

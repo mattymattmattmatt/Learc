@@ -108,7 +108,7 @@ export async function openModelViewer(info, url) {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
     model.position.sub(c);
     scene.add(model);
-    const dist = Math.max(s.x, s.y, s.z) * 1.45;
+    const dist = Math.max(s.x, s.y, s.z) * 1.45 * Math.max(1, 0.86 / camera.aspect);   // room for the wings on a phone
     camera.position.set(dist * 0.75, dist * 0.45, dist);
     controls.minDistance = dist * 0.45; controls.maxDistance = dist * 2.6;
     controls.update();

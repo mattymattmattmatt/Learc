@@ -189,11 +189,17 @@ designs drive the whole game.
 | `scripts/vendor/` | vendored three.js + GLTFLoader/OrbitControls (offline 3D) |
 | `assets/3dModels/` | the collectable `.glb` models, one per character |
 | `scripts/battle/minigames/` | the 24 microgames + `bossduel.js` (the four boss fights) |
-| `scripts/battle/util.js` | audio, RNG, countdown, FX, animation/sprite helpers |
-| `styles/battle.css` | all styling |
+| `scripts/battle/util.js` | audio, RNG, countdown, FX helpers |
+| `scripts/battle/art.js` | where every picture lives; swaps emoji for the game's own icons |
+| `scripts/battle/stage3d.js` | the live 3D creatures on menus, intros and results |
+| `scripts/battle/mapdata.js` | podium positions on the map boards (generated) |
+| `styles/realm.css` | type, buttons, panels and every menu screen |
+| `styles/games.css` | the duels |
+| `assets/art/` | backdrops, icons, interface pieces, creature cut-outs and light 3D models |
+| `tools/art/` | the Blender scripts that make them; see [its README](tools/art/README.md) |
 | `scripts/data/pets.json` | the 24 creatures (name, sprite, sound, power, tags) |
-| `assets/Char_Anim/` | per-character & per-boss animation clips (play on select / pre-battle) |
-| `assets/img/Extra_Images/` | story art — `Captured.png` (intro) and `Win.png` (finale) |
+| `assets/Char_Anim/` | the earlier animation clips, no longer used by the main game |
+| `assets/img/Extra_Images/` | the earlier story art, and the makers' picture on the credits page |
 | `tools/` | ElevenLabs audio generators (`generate-sfx.js`, `generate-music.js`, `trim-sfx.sh`) — see [SOUND_DESIGN.md](SOUND_DESIGN.md) |
 | `service-worker.js` | offline cache (precached shell + cache-as-you-play assets) |
 | `firebase/firestore.rules` | leaderboard security rules (deploy to enable cloud scores) |
@@ -204,5 +210,6 @@ designs drive the whole game.
 All 24 creatures — names, designs, powers and personalities — were dreamed up by
 **Leila & Archie** (with trusty sidekick **Uncle Matty**) on a family adventure
 in Bali, mid 2025. This game was built to celebrate them. 💛
-There's a sparkly ✨ credits page on the title screen, too — tap the creatures
+Art sources and fonts are listed in [CREDITS.md](CREDITS.md).
+There's a credits page on the title screen, too — tap the creatures
 floating past it to hear their roars.

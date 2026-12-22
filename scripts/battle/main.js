@@ -377,7 +377,7 @@ function screenMap(viewRi = null) {
     : glob
       ? 'Every champion is awake and Glob’s henchmen are beaten. Only the King remains.'
       : bossNext
-        ? `All ${r.name} champions are free! ${boss.name} ${boss.epithet} blocks the way.`
+        ? `Every champion here is free! ${boss.name} ${boss.epithet} blocks the way.`
         : `${state.idx > 0 || state.region > 0 ? 'Tap a freed champion to rematch.' : 'Free every champion to reach the gate.'}`;
 
   show(`
