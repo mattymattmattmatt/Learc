@@ -1,28 +1,14 @@
 /* util.js — shared helpers for Battle of the Realm
    Pure helpers + a tiny audio layer. Everything fails soft. */
+import { cutout, token } from './art.js';
 
-export const SPRITE = p => `assets/img/characters/${encodeURIComponent(p)}`;
 export const AUDIO  = f => `assets/audio/${f}`;
 export const MUSIC  = f => `assets/Music/${encodeURIComponent(f)}`;
 export const VOICE  = id => `assets/audio/voice/${encodeURIComponent(id)}.mp3`;
-export const ANIM   = f => `assets/Char_Anim/${encodeURIComponent(f)}`;
-export const KING_GIF = 'assets/img/king_intro.gif';
-/* the character-select / story animation clip for a creature (derived from its
-   sprite filename, e.g. char_roger-dodger.webp → roger-dodger_Anim.mp4) */
-export const petAnim = pet => (pet && pet.anim)
-  ? ANIM(pet.anim)
-  : (pet && pet.sprite) ? ANIM(pet.sprite.replace(/^char_/, '').replace(/\.webp$/, '') + '_Anim.mp4') : '';
-/* image URL for a combatant (creatures, henchmen or the King) */
-export const petImg = pet => (pet && pet.img) ? SPRITE(pet.img) : (pet && pet.king ? KING_GIF : SPRITE(pet.sprite));
-
-/* an autoplaying, looping, muted clip with a still-image poster fallback.
-   Used on the select screen and battle intros so champions & bosses move. */
-export function animTag(cls, animUrl, posterUrl, alt = '') {
-  return `<video class="${cls}" playsinline autoplay loop muted preload="auto"
-    poster="${posterUrl}" aria-label="${alt}"
-    onerror="this.replaceWith(Object.assign(new Image(),{src:this.poster,className:this.className}))"
-    ><source src="${animUrl}" type="video/mp4"></video>`;
-}
+/* the picture a minigame shows for a combatant: bosses fill the field, so they
+   get the full-size cut-out; everyone else a token */
+export const KING_GIF = cutout('glob');
+export const petImg = pet => (pet && pet.img) ? cutout(pet.img) : (pet && pet.king) ? KING_GIF : token(pet.sprite);
 
 /* ── math / rng ───────────────────────────────────────────────── */
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -487,7 +473,7 @@ export function countdown(area, goWord = 'FIGHT!') {
 }
 
 /* small sparkle burst at x,y inside a container */
-export function sparkle(container, x, y, n = 8, emojis = ['✨','⭐','💥','💫']) {
+export function sparkle(container, x, y, n = 8, emojis = ['✨','⭐','✨']) {
   for (let i = 0; i < n; i++) {
     const p = el('span', 'spark', pick(emojis));
     const ang = rand(0, 6.28), d = rand(24, 70);
@@ -509,7 +495,8 @@ export function floatText(container, x, y, txt, cls = '') {
 
 /* confetti shower from the top of a container (celebration) */
 export function confetti(container, n = 40) {
-  const colors = ['#ffd23f', '#ff5a86', '#5cc6ff', '#5fe39a', '#c08bff', '#ff9a3f'];
+  // frangipani, hibiscus, gold leaf, palm
+  const colors = ['#fff3da', '#f6c85f', '#e2574a', '#f39a7a', '#5fb0a8', '#8fbf5a'];
   for (let i = 0; i < n; i++) {
     const c = el('span', 'confetti');
     c.style.left = rand(0, 100) + '%';

@@ -2,14 +2,14 @@
    Lose any phase and the whole duel restarts (costing a life). */
 import { sfx, buzz, shuffle, S } from '../util.js';
 import powerstrike from './powerstrike.js';
-import memory from './memory.js';
+import memory from './flat/memory.js';
 import dodge from './dodge.js';
-import charge from './charge.js';
-import swipe from './swipe.js';
-import balance from './balance.js';
-import catchgame from './catch.js';
-import slingshot from './slingshot.js';
-import sharpshooter from './sharpshooter.js';
+import charge from './flat/charge.js';
+import swipe from './flat/swipe.js';
+import balance from './flat/balance.js';
+import catchgame from './flat/catch.js';
+import slingshot from './flat/slingshot.js';
+import sharpshooter from './flat/sharpshooter.js';
 
 /* a curated pool of games that play well at max difficulty; the King
    draws three different trials each attempt, so the finale stays fresh */

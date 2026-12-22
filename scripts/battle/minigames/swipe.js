@@ -1,106 +1,25 @@
-/* Swipe Strike — arrows flash up; swipe that direction fast. Land enough
-   clean swipes before three misses. Wrong way or too slow = a miss. */
-import { clamp, sfx, buzz, S } from '../util.js';
-import { stageHTML, hitFlash } from './stage.js';
+/* Swipe Strike → "Rainbow Riposte". Bo flings signs of light at you.
+   SWIPE the way each arrow points as it reaches you and it goes straight
+   back at him. Late in the fight some turn violet: those lie, so swipe
+   the OPPOSITE way. */
+import { rand, S } from '../util.js';
+import { duel, rig, GOLD } from './live.js';
+import flat from './flat/swipe.js';
 
-const ARROWS = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️' };
-const KEYS = ['up', 'down', 'left', 'right'];
-
-export default {
-  id: 'swipe', name: 'Swipe Strike', icon: '🌟',
-  howto: 'SWIPE the way each arrow points — up, down, left or right. Be quick!',
-
-  play(area, ctx) {
-    return new Promise(resolve => {
-      const need = 9 + Math.min(ctx.difficulty, 11);    // clean swipes to win
-      const perArrow = clamp(1600 - ctx.difficulty * 120, 460, 1600);  // ms allowed
-      let hits = 0, misses = 0, done = false, cur = null, timer = null, deadline = 0;
-
-      area.innerHTML = `
-        ${stageHTML(ctx, 'sw')}
-        <div class="sw-score"><span>✅ <b id="hit">0</b>/${need}</span><span id="miss">❌ 0/3</span></div>
-        <div class="sw-pad" id="pad"><div class="sw-arrow" id="arrow">—</div>
-          <div class="sw-timebar"><div class="sw-tf" id="tf"></div></div></div>`;
-      const pad = area.querySelector('#pad'), arrowEl = area.querySelector('#arrow');
-      const hitEl = area.querySelector('#hit'), missEl = area.querySelector('#miss'), tf = area.querySelector('#tf');
-      const heroEl = area.querySelector('.hero'), foeEl = area.querySelector('.foe');
-
-      function nextArrow() {
-        if (done) return;
-        cur = KEYS[(Math.random() * 4) | 0];
-        arrowEl.textContent = ARROWS[cur];
-        arrowEl.classList.remove('pop'); void arrowEl.offsetWidth; arrowEl.classList.add('pop');
-        deadline = performance.now() + perArrow;
-        clearTimeout(timer);
-        timer = setTimeout(() => judge(null), perArrow);
-        S.arrowShow();
-      }
-      // shrink the timer bar
-      let raf = 0;
-      const animate = () => {
-        if (done) return;
-        const remain = clamp((deadline - performance.now()) / perArrow, 0, 1);
-        tf.style.width = (remain * 100) + '%';
-        raf = requestAnimationFrame(animate);
-      };
-      animate();
-
-      function judge(dir) {
-        if (done || cur == null) return;
-        const ok = dir === cur;
-        clearTimeout(timer);
-        cur = null;
-        if (ok) { hits++; hitEl.textContent = hits; hitFlash(foeEl); S.swipeOk(); buzz(14); }
-        else { misses++; missEl.textContent = `❌ ${misses}/3`; hitFlash(heroEl); S.bad(); buzz(50); }
-        if (hits >= need) return end(true);
-        if (misses >= 3) return end(false);
-        // Straight into the next arrow. Any pause here is a window where the
-        // player can swipe at nothing, and those swipes were being thrown away.
-        nextArrow();
-      }
-
-      /* Swipe detection. Two rules keep this honest:
-         - the direction is locked in the moment the finger passes the
-           threshold, not when it lifts, so a swipe counts against the arrow
-           the player was actually looking at;
-         - one press produces at most one judgement (`fired`), so a long or
-           sloppy drag can never resolve two arrows. */
-      let sx = 0, sy = 0, tracking = false, fired = false;
-      const down = e => {
-        tracking = true; fired = false; sx = e.clientX; sy = e.clientY;
-        if (pad.setPointerCapture) { try { pad.setPointerCapture(e.pointerId); } catch (_) {} }
-        e.preventDefault();
-      };
-      const move = e => {
-        if (!tracking || fired) return;
-        const dx = e.clientX - sx, dy = e.clientY - sy;
-        const adx = Math.abs(dx), ady = Math.abs(dy);
-        if (Math.max(adx, ady) < 24) return;     // still ambiguous — keep watching
-        fired = true;
-        judge(adx > ady ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-      };
-      const upH = e => {
-        if (!tracking) return;
-        move(e);                                 // catch a flick that never sent a move
-        tracking = false;
-      };
-      const cancel = () => { tracking = false; };          // interrupted swipe — no penalty
-      pad.addEventListener('pointerdown', down);
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', upH);
-      window.addEventListener('pointercancel', cancel);
-
-      function end(win) {
-        if (done) return; done = true;
-        clearTimeout(timer); cancelAnimationFrame(raf);
-        pad.removeEventListener('pointerdown', down);
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', upH); window.removeEventListener('pointercancel', cancel);
-        if (!win) sfx(ctx.foe.sfx, 0.7);
-        resolve({ win, stars: win ? (misses === 0 ? 3 : 2) : 1 });
-      }
-
-      setTimeout(nextArrow, 400);
-    });
+const HUE = [0xffb01a, 0x35c46a, 0x2f9cff, 0xff4a30], DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]];     // up right down left
+const build = rig({ id: 'swipe', set: 'sky', foe: 3.4, hero: 1.8, bar: (d, k) => 15 + Math.round(8 * k) }, G => {
+  const { A, H, hero, foe } = G, shots = [], ZH = G.HZ - .9; let next = .5, sx = 0, sy = 0, used = false, streak = 0, told = 0, n = 0; G.set(foe, 0, -4.8, 1.2); foe.lock = true; hero.lock = true; A.jump({ x: 3.8, y: -5.6, z: -5, ly: 1.2 }); A.cam({ y: -3.4, z: -1.8, ly: .7 }, 1.6);
+  function fire() { n++; const lie = G.d > 4 && n > 5 && Math.random() < .16 + .2 * G.k, dir = rand(4) | 0, want = lie ? (dir + 2) % 4 : dir, T = G.mix(1.75, 1.0) * (n < 4 ? 1.2 : 1), a = foe.at, c = lie ? 0x9a48ff : HUE[dir], p = A.prop('arrow', { s: .1, tint: c, rim: c, rimK: 1 }); p.rotation.z = -dir * Math.PI / 2; foe.play('spit', 1.6); S.shoot(); shots.push({ p, dir, want, lie, c, t: 0, T, a: { x: a.x, y: a.y, z: a.z + .9 }, b: { x: rand(-.25, .25), y: 1.45, z: ZH } }); if (lie && told < 2) { told++; H.tip('Violet lies: swipe the other way'); } }
+  function swipe(dir) {
+    const s = shots[0]; hero.thump(3); const [dx, dy] = DIR[dir]; A.emit({ k: 'slash', x: dx * .6, y: 1.4 + dy * .5, z: ZH + .3, s: 1.3, s1: 1.1, life: .2, c: 0xfff0c0, r: [0, -Math.PI / 2, Math.PI, Math.PI / 2][dir] }); hero.x = 0; A.tween(.18, p => { hero.x = Math.sin(Math.PI * p) * dx * .45; hero.y = Math.max(0, Math.sin(Math.PI * p) * dy * .5); }); if (!s || s.t / s.T < .30) { S.whoosh(); return; }
+    shots.shift(); if (dir !== s.want) { streak = 0; pop(s, true); return; } streak++; S.swipeOk ? S.swipeOk() : S.good(); const q = s.p.position.clone(), late = s.t / s.T > .82; A.hit(q, s.c, .8); if (late) A.text(hero.at, 'Perfect!', 'good'); A.tween(.26, p => { const f = foe.at; s.p.position.set(q.x + (f.x - q.x) * p, q.y + (f.y - q.y) * p, q.z + (f.z + .7 - q.z) * p); s.p.rotation.y += .5; A.emit({ k: 'glow', ...s.p.position, s: .5, s1: .1, life: .3, c: s.c }); if (p === 1) { A.drop(s.p); if (!G.over) G.score(1, { c: s.c, big: late ? 1.3 : .9, text: streak > 4 ? streak + ' in a row!' : '' }); } });
   }
-};
+  function pop(s, wrong) { const q = s.p.position; A.burst(q, { k: 'spark', n: 16, v: 8, s: .35, life: .45, c: s.c }); A.emit({ k: 'flare', ...q, s: 1.2, s1: 2.2, life: .2, c: s.c }); A.drop(s.p); hero.ghost = 0; G.hurt(wrong ? 'Wrong way!' : 'Too slow'); next = Math.max(next, .7); }
+  return { run() { G.state = 'fight'; H.tip('Swipe the way it points'); A.after(6, () => H.tip('')); }, over() { shots.splice(0).forEach(s => A.drop(s.p)); }, api: { swipe }, s: () => ({ shots }),
+    tick(dt, raw, live) {
+      if (!G.over) { foe.x = Math.sin(A.time * 1.1) * 1.1; foe.y = 1.2 + .3 * Math.sin(A.time * 1.9); foe.lookAt(0, 3); hero.lookAt(foe.x, foe.z); } if (!live) return; next -= dt; if (next <= 0 && shots.length < (G.k > .45 ? 3 : 2)) { fire(); next = G.mix(1.35, .62) * rand(.85, 1.2); }
+      for (let i = 0; i < shots.length; i++) { const s = shots[i]; s.t += dt; const p = s.t / s.T, e = p * p * .45 + p * .55; s.p.position.set(s.a.x + (s.b.x - s.a.x) * e, s.a.y + (s.b.y - s.a.y) * e + Math.sin(Math.PI * p) * .7, s.a.z + (s.b.z - s.a.z) * e); s.p.scale.setScalar(.25 + .75 * Math.min(1, p * 2.4)); s.p.rotation.y = Math.sin(A.time * 5 + i) * .16; if (s.lie) s.p.position.x += Math.sin(A.time * 40) * .03; const q = s.p.position; A.emit({ k: 'glow', x: q.x, y: q.y, z: q.z - .2, s: .6, s1: .1, life: .3, c: s.c, a: .7 }); if (i === 0 && p > .3) A.dot({ k: 'ring', x: q.x, y: q.y, z: q.z + .1, s: 1.05 + (1 - p) * 1.1, c: p > .72 ? GOLD : 0xffffff, a: .9 }); A.pool(q.x, 0, q.z, 1.7, s.c, .8); if (p >= 1) { shots.splice(i--, 1); streak = 0; pop(s); if (G.over) return; } }
+    },
+    input: { down(e) { sx = e.clientX; sy = e.clientY; used = false; }, move(e) { if (used) return; const x = e.clientX - sx, y = e.clientY - sy; if (Math.hypot(x, y) < 28) return; used = true; swipe(Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 3 : y > 0 ? 2 : 0); }, keys(k, on) { if (!on) return; const i = { ArrowUp: 0, w: 0, ArrowRight: 1, d: 1, ArrowDown: 2, s: 2, ArrowLeft: 3, a: 3 }[k]; if (i != null) swipe(i); } } };
+});
+export default duel({ id: 'swipe', name: 'Rainbow Riposte', icon: '🌟', more: true, howto: 'SWIPE the way each arrow points to bat it back. VIOLET arrows lie: swipe the opposite way!', star3: 'Never let one hit you', build, flat });

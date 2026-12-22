@@ -1,106 +1,29 @@
-/* Sharpshooter — a flying-target gallery. TAP to fire at the clay disks as
-   they arc across. Six shots per clip, then a quick reload. Hit your quota
-   before time runs out — and don't shoot the bombs! */
-import { el, clamp, loop, rand, sfx, buzz, sparkle, floatText, S } from '../util.js';
+/* Sharpshooter → "Clay Storm". Flick skims clay discs across the sky.
+   TAP one to spit a shot at it. Six shots, then you catch your breath;
+   TAP yourself to do it early. Leave the bombs, and when he throws his
+   stick at your head, shoot that first. */
+import { rand, S } from '../util.js';
+import { duel, rig, GOLD, RED, TEAL } from './live.js';
+import flat from './flat/sharpshooter.js';
 
-export default {
-  id: 'sharpshooter', name: 'Sharpshooter', icon: '🎯',
-  howto: 'TAP to shoot the flying targets! Reload when your clip is empty. Avoid bombs 💣.',
-
-  play(area, ctx) {
-    return new Promise(resolve => {
-      const goal = 9 + Math.min(ctx.difficulty, 10);   // capped — clip + reload throughput is the limit
-      const TIME = 20, CLIP = 6;
-      let score = 0, ammo = CLIP, left = TIME, done = false;
-
-      area.innerHTML = `
-        <div class="ss-hud"><span>🎯 <b id="sc">0</b>/${goal}</span>
-          <span id="ammo" class="ss-ammo"></span>
-          <div class="ss-time"><div class="ss-fill" id="tf"></div></div></div>
-        <div class="ss-field" id="field"><div class="ss-cross" id="cross" hidden>✛</div></div>
-        <div class="dg-hint" id="hint">Tap to shoot!</div>`;
-      const field = area.querySelector('#field'), scEl = area.querySelector('#sc');
-      const ammoEl = area.querySelector('#ammo'), tf = area.querySelector('#tf');
-      const cross = area.querySelector('#cross');
-
-      const drawAmmo = () => { ammoEl.innerHTML = '🔸'.repeat(ammo) + '▫️'.repeat(CLIP - ammo); };
-      drawAmmo();
-
-      let W = 0, H = 0;
-      const measure = () => { const r = field.getBoundingClientRect(); W = r.width; H = r.height; };
-      measure(); window.addEventListener('resize', measure);
-
-      const targets = [];
-      const tSpeed = 140 + ctx.difficulty * 20;
-      const bombChance = clamp((ctx.difficulty - 3) * 0.05, 0, 0.32);
-      let acc = 0, every = clamp(1.1 - ctx.difficulty * 0.06, 0.42, 1.1);
-
-      function spawn() {
-        const bomb = Math.random() < bombChance;
-        const fromL = Math.random() < 0.5;
-        const r = clamp(Math.min(W, H) * (bomb ? 0.085 : 0.075), 22, 40);
-        const node = el('div', 'ss-target' + (bomb ? ' bomb' : ''), bomb ? '💣' : ((ctx.theme && ctx.theme.proj) || ''));
-        node.style.width = node.style.height = r * 2 + 'px';
-        const y = rand(H * 0.25, H * 0.7);
-        const x = fromL ? -r : W + r;
-        const vx = (fromL ? 1 : -1) * tSpeed * rand(0.85, 1.15);
-        const vy = -rand(40, 120);
-        node.style.transform = `translate3d(${x - r}px,${y - r}px,0)`;
-        field.appendChild(node);
-        targets.push({ node, x, y, vx, vy, r, bomb, life: 0 });
-      }
-
-      const fireAt = (cx, cy) => {
-        ammo--; drawAmmo(); S.shoot(); buzz(18);
-        cross.hidden = false; cross.style.left = cx + 'px'; cross.style.top = cy + 'px';
-        cross.classList.remove('fire'); void cross.offsetWidth; cross.classList.add('fire');
-        // hit-test (nearest target under the shot)
-        let hitT = null;
-        for (const t of targets) if (!t.dead && Math.hypot(t.x - cx, t.y - cy) < t.r + 6) { hitT = t; break; }
-        if (hitT) {
-          hitT.dead = true;
-          // pin to its current spot so the scale/pop animation plays in place
-          hitT.node.style.transform = 'none';
-          hitT.node.style.left = (hitT.x - hitT.r) + 'px'; hitT.node.style.top = (hitT.y - hitT.r) + 'px';
-          hitT.node.classList.add(hitT.bomb ? 'boom' : 'pop');
-          setTimeout(() => hitT.node.remove(), 160);
-          if (hitT.bomb) { score = Math.max(0, score - 2); floatText(area, cx, cy, '💥 −2', 'bad'); S.bomb(); buzz(70); field.classList.add('flash'); setTimeout(() => field.classList.remove('flash'), 120); }
-          else { score++; scEl.textContent = score; sparkle(field, cx, cy, 7); floatText(area, cx, cy, 'HIT!', 'good'); S.star(); if (score >= goal) return finish(true); }
-        }
-        if (ammo <= 0) startReload();
-      };
-      function startReload() {
-        // Instant: the clip clacks over and you keep shooting. The one-second
-        // stall it used to impose read as the game taking the controls off you.
-        ammo = CLIP; drawAmmo(); S.reload();
-      }
-
-      const onDown = e => { e.preventDefault(); const r = field.getBoundingClientRect(); fireAt(e.clientX - r.left, e.clientY - r.top); };
-      field.addEventListener('pointerdown', onDown);
-
-      const stop = loop((dt) => {
-        if (done) return false;
-        left -= dt; tf.style.width = clamp((left / TIME) * 100, 0, 100) + '%';
-        acc += dt; if (acc >= every) { acc = 0; spawn(); if (ctx.difficulty >= 7) spawn(); }
-        for (let i = targets.length - 1; i >= 0; i--) {
-          const t = targets[i];
-          if (t.dead) { if (!t.node.isConnected) targets.splice(i, 1); continue; }
-          t.x += t.vx * dt; t.y += t.vy * dt; t.vy += H * 0.5 * dt; t.life += dt;
-          t.node.style.transform = `translate3d(${t.x - t.r}px,${t.y - t.r}px,0)`;
-          if (t.x < -60 || t.x > W + 60 || t.y > H + 60) { t.node.remove(); targets.splice(i, 1); }
-        }
-        if (left <= 0) return finish(score >= goal);
-      });
-
-      function finish(win) {
-        if (done) return false; done = true; stop();
-        field.removeEventListener('pointerdown', onDown);
-        window.removeEventListener('resize', measure);
-        targets.forEach(t => t.node.remove());
-        if (!win) sfx(ctx.foe.sfx, 0.7); buzz(win ? 30 : 60);
-        resolve({ win, stars: win ? (left > TIME * 0.25 ? 3 : 2) : 1 });
-        return false;
-      }
-    });
+const build = rig({ id: 'sharpshooter', set: 'sky', foe: 3.4, hero: 1.7, bar: (d, k) => 13 + Math.round(8 * k) }, G => {
+  const { A, H, hero, foe } = G, Z = -1.6, gr = 3.2, CLIP = 6, air = [], beads = []; let ammo = CLIP, load = 0, next = .4, n = 0, stick = null, sn = G.mix(7, 4.5); G.set(foe, 0, -4.8); foe.lock = true; hero.lock = true; hero.lookAt(0, -5); A.jump({ x: -3.8, y: -5.6, z: -5, ly: 1.4 }); A.cam({ y: -4.0, z: -1.6, ly: 1.1 }, 1.6);
+  for (let i = 0; i < CLIP; i++) beads.push(A.prop('pearl', { s: .26, tint: 0x9ffff0, rim: TEAL, rimK: 1.3 }));
+  function fling() { n++; const p = A.pane(Z), w = p.w + .8, m = n > 3 && Math.random() < .3 + .35 * G.k ? 2 : 1, s = Math.random() < .5 ? -1 : 1; foe.play('lunge', 1.7); S.whoosh(); for (let i = 0; i < m; i++) { const bomb = n > 3 && Math.random() < .16 + .12 * G.k, d = i ? -s : s, T = G.mix(2.7, 1.75) * rand(.9, 1.1), y0 = rand(1.3, Math.max(1.6, p.top - 1.7)), g = A.prop(bomb ? 'bomb' : 'disc', { s: bomb ? .8 : .78, tint: bomb ? 0 : [0xffffff, 0xffd0a0, 0xa8fff0][n % 3], rim: bomb ? RED : 0, rimK: bomb ? 1 : 0 }); air.push({ g, bomb, x: -d * w, y: y0, vx: d * 2 * w / T, vy: gr * T / 2 * rand(.7, 1), t: 0, T }); } }
+  async function hurl() { const T = G.mix(1.7, 1.05), g = A.prop('log', { s: .32, rim: RED, rimK: 1.5 }); foe.play('slam', .7); H.call('Shoot the stick!', 'bad'); S.bossWarn(); const a = foe.at, s = stick = { g, x: a.x, y: a.y + .6, z: a.z + .8, t: 0, T, a }; await G.pass(T); if (stick !== s) return; stick = null; A.drop(g); hero.ghost = 0; G.hurt('Thwack!'); }
+  function reload() { if (load > 0 || ammo === CLIP) return; load = G.mix(.8, .65); ammo = 0; S.reload(); hero.crouch = .5; }
+  function shoot(x, y, px, py) {
+    if (load > 0) { S.tick(); return; } if (py != null) { const q = A.toScreen(hero.at), r = A.root.getBoundingClientRect(); if (Math.hypot(q.x + r.left - px, q.y + r.top - py) < 62) return reload(); } ammo--; hero.face = Math.atan2(x - hero.x, -4); hero.play('spit', 2.6); S.shoot(); const a = hero.at; a.y += .4; let b = null, m = .95, z = Z;
+    for (const o of air) { const d = Math.hypot(o.x - x, o.y - y) * (o.bomb ? 1.7 : 1); if (d < m) { m = d; b = o; } } if (stick && py != null) { const q = A.toScreen(stick.g.position), r = A.root.getBoundingClientRect(); if (Math.hypot(q.x + r.left - px, q.y + r.top - py) < 74) { b = stick; } } else if (stick && Math.hypot(stick.x - x, stick.y - y) < .9) b = stick; const to = b ? b.g.position : { x, y, z }, L = 10; for (let i = 0; i < L; i++) { const p = i / L; A.emit({ k: 'glow', x: a.x + (to.x - a.x) * p, y: a.y + (to.y - a.y) * p, z: a.z + (to.z - a.z) * p, s: .26, s1: .04, life: .10 + .12 * p, c: TEAL }); } A.emit({ k: 'flare', ...a, s: .7, s1: 1, life: .1, c: TEAL });
+    if (b && b === stick) { const p = b.g.position.clone(); stick = null; A.drop(b.g); A.debris(p, 9, 6, 0x9a6a3a, .5); A.hit(p, GOLD, 1); G.score(2, { text: 'Snapped it!', big: 1.5 }); } else if (b) { const p = b.g.position.clone(); air.splice(air.indexOf(b), 1); A.drop(b.g); if (b.bomb) { S.bomb(); A.burst(p, { k: 'glow', n: 12, v: 5, s: 1, life: .35, c: 0xff7a2a }); A.burst(p, { k: 'smoke', n: 8, v: 3, s: .6, s1: 1.3, life: .7, c: 0x4a4038, a: .7, add: 1 }); hero.ghost = 0; G.hurt('That was a bomb!'); } else { S.brickBreak(); A.debris(p, 9, 6, 0xe0935a, .4); A.hit(p, GOLD, .7); G.steady(); G.score(1, { at: p, big: .8 }); } } else A.burst({ x, y, z }, { k: 'spark', n: 4, v: 2, s: .15, life: .25, c: TEAL }); if (ammo <= 0 && !G.over) reload();
   }
-};
+  return { run() { G.state = 'fight'; H.tip('Tap a disc to shoot it'); A.after(5, () => { if (!G.over) H.tip('Tap yourself to reload'); }); A.after(9, () => H.tip('')); }, over() { air.splice(0).forEach(o => A.drop(o.g)); if (stick) A.drop(stick.g); stick = null; beads.forEach(b => { b.visible = false; }); hero.crouch = 0; }, api: { shoot, reload }, s: () => ({ air, stick, ammo, load, Z, gr }),
+    tick(dt, raw, live) {
+      if (G.over) return; beads.forEach((b, i) => { b.visible = i < (load > 0 ? 0 : ammo); const a = A.time * 1.6 + i * 1.047; b.position.set(hero.x + Math.sin(a) * 1.0, .85 + .1 * Math.sin(a * 2), hero.z + Math.cos(a) * .8); }); if (!live) return; if (load > 0) { load -= dt; if (load <= 0) { ammo = CLIP; hero.crouch = 0; hero.thump(4); S.tick(); } }
+      next -= dt; if (next <= 0) { fling(); next = G.mix(1.15, .68) * rand(.85, 1.25); } sn -= dt; if (sn <= 0 && !stick) { sn = G.mix(8, 5) * rand(.9, 1.2); hurl(); }
+      if (stick) { const s = stick, h = hero.at; s.t += dt; const p = Math.min(1, s.t / s.T), e = p * p; s.x = s.a.x + (h.x - s.a.x) * e; s.y = s.a.y + .6 + (h.y - s.a.y - .6) * e + Math.sin(Math.PI * p) * 1.1; s.z = s.a.z + .8 + (h.z - s.a.z - .8) * e; s.g.position.set(s.x, s.y, s.z); s.g.rotation.z += dt * 14; A.dot({ k: 'ring', x: s.x, y: s.y, z: s.z + .2, s: .8 + (1 - p) * .6, c: RED }); }
+      for (const o of air.slice()) { o.t += dt; o.x += o.vx * dt; o.vy -= gr * dt; o.y = Math.max(.6, o.y + o.vy * dt); o.g.position.set(o.x, o.y, Z); if (o.bomb) { o.g.rotation.z += dt * 2; A.dot({ k: 'flare', x: o.x, y: o.y + .7, z: Z + .1, s: .45, c: 0xffb040 }); } else { o.g.rotation.set(.75, o.g.rotation.y + dt * 9, 0, 'XYZ'); A.emit({ k: 'smoke', x: o.x, y: o.y, z: Z, s: .10, s1: .3, life: .35, c: 0xffe8c8, a: .4, add: .6 }); } if (o.t > o.T) { air.splice(air.indexOf(o), 1); A.drop(o.g); if (!o.bomb) { G.slip(4, 'One got away'); if (G.over) return; } } }
+    },
+    input: { multi: true, down(e) { const p = A.pick(e.clientX, e.clientY, Z); shoot(p.x, p.y, e.clientX, e.clientY); }, keys(k, on) { if (on && k === 'r') reload(); } } };
+});
+export default duel({ id: 'sharpshooter', name: 'Clay Storm', icon: '🎯', more: true, howto: 'TAP the discs to shoot them down. TAP yourself to reload. Leave the bombs, and shoot any stick he throws at you!', star3: 'Never take a hit', build, flat });

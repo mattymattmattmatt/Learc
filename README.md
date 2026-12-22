@@ -51,36 +51,39 @@ to the creature that uses it.
 
 ## The microgames
 
-| Game | Skill |
-|------|-------|
-| ⚡ **Quick Draw** | reaction — out-draw your foe (best of 3) |
-| 🧺 **Star Catch** | drag to catch falling stars, dodge the bombs |
-| 🪢 **Tug of War** | mashing — pull the rope to your side |
-| 🪃 **Slingshot** | physics — pull back, aim the arc, fling stones at the foe |
-| 🌟 **Swipe Strike** | gesture — swipe the way each arrow points |
-| 🎯 **Power Strike** | timing — stop the slider on the bullseye to KO the foe's HP |
-| 🔋 **Charge Shot** | hold & release inside the golden band |
-| 🧠 **Memory Echo** | memory — repeat the rune pattern (Simon) |
-| 🔫 **Sharpshooter** | aim — shoot flying targets, manage ammo & reloads |
-| 🪵 **Log Roll** | reflex — tap left/right to stay on the tipping log over the crocs |
-| 🌀 **Dodge!** | dexterity — drag the bubble to dodge the barrage |
-| 💥 **Target Blitz** | speed — tap the orbs, avoid the bombs |
-| 🎸 **Rhythm Rush** | lane-tapping — play the falling notes and hear the tune |
-| 🛑 **Freeze!** | red-light/green-light — hold to creep, freeze when the eye opens |
-| 🪁 **Windrider** | flap through the gaps in the clouds (flappy-style) |
-| 🥌 **Ice Curling** | flick-and-slide momentum — stop on the bullseye |
-| 🏓 **Fin Smash** | brick-breaker — keep the ball alive, shatter every brick |
-| 🔊 **Sonic Screech** | missile-command — launch screech blasts to shatter falling crystals |
-| ☄️ **Dive Dodge** | drag out of the telegraphed slam zones before impact |
-| 🎣 **Reel It In** | hold-and-release — keep the darting fish inside the claw's grip |
-| 🔥 **Hot Floor** | hop across a grid to safe tiles before they ignite |
-| 🐍 **Venom Trail** | a Snake game — eat orbs, don't cross your poison trail |
-| 🌀 **Break Free** | tap the spinning sweep on each glowing link before the coil crushes you |
-| ✍️ **Break the Trance** | trace the glowing sigil through its dots in order |
-| 🚲 **Tantrum Trike Race** | *Minyar's boss fight* — hammer the pedals in alternation and out-race his trike |
-| 🪢 **Rope-a-Demon** | *Demonder's boss fight* — hop his fiery rope as it sweeps ever faster |
-| 🪨 **Slab Squeeze** | *Clubbo's boss fight* — slide into the gap of every falling slab |
-| 💥 **Boss Duel** | *Evil King Glob's final fight* — **DRAG** to survive each wave, then **TAP** the King when he reels (ONE strike per opening). His crown **cycles every stolen Aspect** (fire/flood/storm/wind/stone/shadow) and enrages at half guard |
+All are live 3D duels in one of four arenas (jungle temple, sunken temple, sky temple, throne room). Where 3D is
+not available, each falls back to its earlier flat version in `minigames/flat/`.
+
+| Game | Against | How it plays |
+|------|---------|--------------|
+| ⚡ **Blur Duel** | Fygar | watch the three shadows; tap the one that flashes gold |
+| 🪢 **Vine Yank** | Chunky | tap to haul on the vine, HOLD to dig in when he heaves |
+| 🔋 **Sky Cannon** | Skyjumper | hold and drag to aim, let go on the gold; shoot her out of her dive |
+| 🧺 **Egg Storm** | Cliggy | run under the eggs, keep clear of the bombs, throw the lot back |
+| 🪵 **Log Roll** | Waterwolf | hold left or right to keep your feet, then tap to dunk him |
+| 🥌 **Frostbite Curling** | Fixie | drag back, let go, bend the stone round the guards |
+| 🎯 **Iron Jaw** | Chomper | sidestep or jump the bites, then hold and let go on the gold |
+| 🔥 **Ember Dance** | Fertle | run the court; near misses fill your spirit, then leap in |
+| 🔥 **Boiling Point** | Peeta Heater | hop from stone to stone before they blow; fetch the cold pearl |
+| 🎣 **Hook, Line and Snapper** | Snapper | hold to reel, slide against his run, ease off when he thrashes |
+| 🏓 **Fin Smash** | Swack | knock the pearl back through his armour; tap to smash |
+| 🧠 **Storm Stones** | Zappo | repeat the walk of the lightning |
+| 🎸 **Tide Drums** | Yelp | tap the gongs in time and play the tune |
+| 🛑 **Don’t Blink** | Sixter | hold to creep up on him, let go before he turns |
+| 🌀 **Coil Breaker** | Chocker | tap as the spark crosses each jewel |
+| 🐍 **Venom Trail** | Gus | never stop running; steer clear of your own trail and his stare |
+| 🌟 **Rainbow Riposte** | Bo | swipe the way the arrows point; violet ones lie |
+| 🪃 **Untouchable** | Roger Dodger | make him spend his dodges, then hit him |
+| 🔊 **Crystal Rain** | Yellogen | burst the falling crystals and chain them |
+| 🪁 **Windrider** | Whipper | fly through the golden gates against the gale |
+| ☄️ **Dive Bomb** | Diver | lure his dives on to the standing stones |
+| 💥 **Sting Storm** | Stinger | tap each sting as its ring closes; leave the bombs |
+| 🎯 **Clay Storm** | Flick | shoot the discs, mind your six shots, snap his stick |
+| ✍️ **Break the Trance** | Creeper | draw each rune through its lights before his gaze takes hold |
+| 🚲 **Tantrum Trike** | Minyar (henchman) | pedal left, right, left, right; swipe up over his toys |
+| 🪢 **Rope-a-Demon** | Demonder (henchman) | jump the low orange rope, duck the high blue one, then strike |
+| 🪨 **Slab Squeeze** | Clubbo (henchman) | find the gap in each wall; tap when he is dizzy |
+| 👑 **The Obedience Crown** | Evil King Glob | survive his waves of stolen powers, strike when he reels |
 
 ## Score, stars & leaderboard
 
@@ -188,12 +191,20 @@ designs drive the whole game.
 | `scripts/battle/viewer.js` | the 3D model inspector (lazy-loads three.js) |
 | `scripts/vendor/` | vendored three.js + GLTFLoader/OrbitControls (offline 3D) |
 | `assets/3dModels/` | the collectable `.glb` models, one per character |
-| `scripts/battle/minigames/` | the 24 microgames + `bossduel.js` (the four boss fights) |
-| `scripts/battle/util.js` | audio, RNG, countdown, FX, animation/sprite helpers |
-| `styles/battle.css` | all styling |
+| `scripts/battle/minigames/` | one file per duel: 24 champions, three henchmen and `bossduel.js` (King Glob) |
+| `scripts/battle/util.js` | audio, RNG, countdown, FX helpers |
+| `scripts/battle/art.js` | where every picture lives; swaps emoji for the game's own icons |
+| `scripts/battle/stage3d.js` | the live 3D creatures on menus, intros and results |
+| `scripts/battle/arena3d.js` | the live 3D duel engine: projected set, actors, particles, warning marks, camera, quality steps |
+| `scripts/battle/minigames/live.js` | `rig`, the rulebook the duels share, and `duel`, which pairs each with its flat version (used on data-saver, without WebGL or when a phone cannot keep up) |
+| `scripts/battle/mapdata.js` | podium positions on the map boards (generated) |
+| `styles/realm.css` | type, buttons, panels and every menu screen |
+| `styles/games.css` | the duels |
+| `assets/art/` | backdrops, icons, interface pieces, creature cut-outs and light 3D models |
+| `tools/art/` | the Blender scripts that make them; see [its README](tools/art/README.md) |
 | `scripts/data/pets.json` | the 24 creatures (name, sprite, sound, power, tags) |
-| `assets/Char_Anim/` | per-character & per-boss animation clips (play on select / pre-battle) |
-| `assets/img/Extra_Images/` | story art — `Captured.png` (intro) and `Win.png` (finale) |
+| `assets/Char_Anim/` | the earlier animation clips, no longer used by the main game |
+| `assets/img/Extra_Images/` | the earlier story art, and the makers' picture on the credits page |
 | `tools/` | ElevenLabs audio generators (`generate-sfx.js`, `generate-music.js`, `trim-sfx.sh`) — see [SOUND_DESIGN.md](SOUND_DESIGN.md) |
 | `service-worker.js` | offline cache (precached shell + cache-as-you-play assets) |
 | `firebase/firestore.rules` | leaderboard security rules (deploy to enable cloud scores) |
@@ -204,5 +215,6 @@ designs drive the whole game.
 All 24 creatures — names, designs, powers and personalities — were dreamed up by
 **Leila & Archie** (with trusty sidekick **Uncle Matty**) on a family adventure
 in Bali, mid 2025. This game was built to celebrate them. 💛
-There's a sparkly ✨ credits page on the title screen, too — tap the creatures
+Art sources and fonts are listed in [CREDITS.md](CREDITS.md).
+There's a credits page on the title screen, too — tap the creatures
 floating past it to hear their roars.

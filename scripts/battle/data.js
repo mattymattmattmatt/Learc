@@ -88,7 +88,7 @@ export const BATTLES = {
   fixie:       { game: 'iceslide',    proj: '❄️', color: '#9fe8ff', act: 'Ice Curling' },
   chunky:      { game: 'tugofwar',    proj: '🌿', color: '#5fd47a', act: 'Vine Yank' },  // owns Tug of War
   skyjumper:   { game: 'charge',      proj: '⬆️', color: '#c08bff', act: 'Sky Leap' },
-  cliggy:      { game: 'catch',       proj: '🥚', color: '#ffd23f', act: 'Egg Bombardment', howto: 'Drag left & right to CATCH the falling eggs 🥚. Avoid the bombs 💣!' },
+  cliggy:      { game: 'catch',       proj: '🥚', color: '#ffd23f', act: 'Egg Bombardment' },
   // ── Sea ──
   peeta_heater:{ game: 'hotfloor',    proj: '♨️', color: '#ff8a4a', act: 'Scalding Floor' },
   snapper:     { game: 'reelin',      proj: '🎣', color: '#ff7a5a', act: 'Reel It In' },
@@ -219,8 +219,6 @@ export const STAR3 = {
 export const star3Of = id => STAR3[id] || 'Win with style';
 
 /* ── INTRO: the new tale ─────────────────────────────────────────── */
-export const STORY_CAPTURED = 'assets/img/Extra_Images/Captured.png';
-export const STORY_WIN = 'assets/img/Extra_Images/Win.png';
 
 export const INTRO = [
   'In the bright realm of Liitokala, twenty-four wondrous creatures were wished into being by the Heartspring — guardians born to keep the Land, the Sea and the Sky full of song.',

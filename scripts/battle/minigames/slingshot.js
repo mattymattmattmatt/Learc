@@ -1,198 +1,31 @@
-/* Slingshot — Roger Dodger's Untouchable Dance.
+/* Slingshot → "Untouchable". Roger Dodger slips anything he sees coming,
+   as long as he has a gold bead left. Fire to make him spend them, then
+   hit him before they come back. When he turns red he is diving at you,
+   and he cannot dodge a stone in the face. */
+import { clamp, rand, sfx, S } from '../util.js';
+import { duel, rig, GOLD, RED, TEAL } from './live.js';
+import flat from './flat/slingshot.js';
 
-   The old version wandered the target to random waypoints, so "lead your shot"
-   was guesswork: you could not know where the foe would be when the stone
-   arrived. Now he glides a steady, readable sweep — leading him is a genuine
-   skill — and the difficulty comes from his dodge instead.
-
-   He carries dodge charges (the ◆ pips). A stone that gets close while he has
-   one left is snapped away from at the last instant, and the charge is spent.
-   Charges come back on a timer. So the game is a rhythm: bait his dodges out,
-   then land the shot while he has none left. */
-import { el, clamp, loop, rand, sfx, buzz, sparkle, floatText, petImg, S } from '../util.js';
-
-export default {
-  id: 'slingshot', name: 'Slingshot', icon: '🪃',
-  howto: 'Drag back to aim, release to fire. He DODGES while he has ◆ left — bait them out, then hit him while he is empty!',
-
-  play(area, ctx) {
-    return new Promise(resolve => {
-      const d = ctx.difficulty;
-      const hp0 = 2 + Math.floor(d / 4);                    // 3 bonks on Normal
-      const dodgeMax = clamp(1 + Math.floor(d / 4), 1, 3);  // 2 charges on Normal
-      const rechargeEvery = clamp(3.6 - d * 0.18, 1.8, 3.6);   // baiting has to stick long enough to use
-      const sweepT = clamp(3.4 - d * 0.15, 1.6, 3.4);       // seconds per sweep
-      const stones0 = hp0 * 5;                              // ~2 to bait, 1 to land, per bonk
-
-      let hp = hp0, stones = stones0, dodges = dodgeMax, rechT = rechargeEvery, done = false;
-
-      area.innerHTML = `
-        <div class="sl-hud"><span>Foe HP <b id="hp">${'❤'.repeat(hp)}</b></span>
-          <span>Dodges <b id="dg">${'◆'.repeat(dodges)}</b></span>
-          <span>Stones <b id="st">${'●'.repeat(stones)}</b></span></div>
-        <div class="sl-field" id="field">
-          <div class="sl-traj" id="traj"></div>
-          <div class="sl-foe" id="foe"><img src="${petImg(ctx.foe)}"></div>
-          <div class="sl-reticle" id="reticle"></div>
-          <div class="sl-stone" id="stone" hidden></div>
-          <div class="sl-post" id="post"></div>
-          <div class="sl-pouch" id="pouch"></div>
-          <svg class="sl-band" id="band"><line id="b1"/><line id="b2"/></svg>
-        </div>
-        <div class="dg-hint">Bait out his ◆ dodges, then strike!</div>`;
-      const field = area.querySelector('#field'), foeEl = area.querySelector('#foe'), reticle = area.querySelector('#reticle');
-      const stoneEl = area.querySelector('#stone'), traj = area.querySelector('#traj');
-      const pouch = area.querySelector('#pouch'), post = area.querySelector('#post');
-      const b1 = area.querySelector('#b1'), b2 = area.querySelector('#b2');
-      const hpEl = area.querySelector('#hp'), stEl = area.querySelector('#st'), dgEl = area.querySelector('#dg');
-
-      let W = 0, H = 0, G = 0, maxPull = 120;
-      const K = 6.2;
-      const anchor = { x: 0, y: 0 };
-      // ox/oy are the dodge offset, eased toward otx/oty so the dash reads as a
-      // snap sideways rather than a teleport.
-      const foe = { x: 0, y: 0, r: 36, ox: 0, oy: 0, otx: 0, oty: 0, dashT: 0 };
-      const measure = () => {
-        const r = field.getBoundingClientRect(); W = r.width; H = r.height;
-        G = H * 1.5; maxPull = Math.min(W, H) * 0.36;
-        anchor.x = W * 0.2; anchor.y = H * 0.78;
-        foe.r = clamp(Math.min(W, H) * 0.11, 30, 48);
-        post.style.left = anchor.x + 'px'; post.style.top = anchor.y + 'px';
-        foeEl.style.width = foeEl.style.height = foe.r * 2 + 'px';
-        reticle.style.width = reticle.style.height = foe.r * 2.5 + 'px';
-      };
-      measure(); window.addEventListener('resize', measure);
-
-      /* The readable part: a steady sweep with a gentle bob. Same every lap, so
-         you can watch one pass and know where he'll be for the next. */
-      let t = 0;
-      const pathAt = time => {
-        const midX = W * 0.64, ampX = W * 0.26;
-        const midY = H * 0.3, ampY = H * 0.16;
-        const w = (Math.PI * 2) / sweepT;
-        return { x: midX + Math.sin(time * w) * ampX, y: midY + Math.sin(time * w * 2) * ampY };
-      };
-
-      const renderPips = () => { dgEl.textContent = dodges > 0 ? '◆'.repeat(dodges) : '—'; };
-
-      let aiming = false, pull = { x: 0, y: 0 }, proj = null;
-      const setPouch = (x, y) => { pouch.style.left = x + 'px'; pouch.style.top = y + 'px'; };
-      const restPouch = () => setPouch(anchor.x, anchor.y);
-      restPouch();
-
-      const drawBands = (px, py) => {
-        b1.setAttribute('x1', anchor.x - 10); b1.setAttribute('y1', anchor.y - 6); b1.setAttribute('x2', px); b1.setAttribute('y2', py);
-        b2.setAttribute('x1', anchor.x + 10); b2.setAttribute('y1', anchor.y - 6); b2.setAttribute('x2', px); b2.setAttribute('y2', py);
-      };
-      const clearBands = () => { [b1, b2].forEach(b => { ['x1', 'y1', 'x2', 'y2'].forEach(a => b.setAttribute(a, 0)); }); };
-      clearBands();
-
-      const previewVel = () => ({ x: (anchor.x - pull.x) * K, y: (anchor.y - pull.y) * K });
-      const drawTraj = () => {
-        const v = previewVel(); let x = anchor.x, y = anchor.y, vx = v.x, vy = v.y, html = '';
-        for (let i = 0; i < 22; i++) {
-          const dt = 0.045; x += vx * dt; y += vy * dt; vy += G * dt;
-          if (x < -20 || x > W + 20 || y > H + 20) break;
-          if (i % 2 === 0) html += `<span class="sl-dot" style="left:${x}px;top:${y}px"></span>`;
-        }
-        traj.innerHTML = html;
-      };
-
-      const down = e => { if (done || proj || stones <= 0) return; aiming = true; updatePull(e); e.preventDefault(); };
-      const move = e => { if (aiming) { updatePull(e); e.preventDefault(); } };
-      const upH = () => {
-        if (!aiming) return; aiming = false;
-        if (Math.hypot(anchor.x - pull.x, anchor.y - pull.y) < 14) { traj.innerHTML = ''; clearBands(); restPouch(); return; }
-        const v = previewVel();
-        proj = { x: anchor.x, y: anchor.y, vx: v.x, vy: v.y, baited: false };
-        stones--; stEl.textContent = '●'.repeat(Math.max(0, stones));
-        stoneEl.hidden = false; stoneEl.style.left = anchor.x + 'px'; stoneEl.style.top = anchor.y + 'px';
-        traj.innerHTML = ''; clearBands(); restPouch(); S.shoot(); buzz(20);
-      };
-      function updatePull(e) {
-        const r = field.getBoundingClientRect();
-        let dx = (e.clientX - r.left) - anchor.x, dy = (e.clientY - r.top) - anchor.y;
-        const dd = Math.hypot(dx, dy);
-        if (dd > maxPull) { dx = dx / dd * maxPull; dy = dy / dd * maxPull; }
-        pull.x = anchor.x + dx; pull.y = anchor.y + dy;
-        setPouch(pull.x, pull.y); drawBands(pull.x, pull.y); drawTraj();
-      }
-      const cancelAim = () => { if (!aiming) return; aiming = false; traj.innerHTML = ''; clearBands(); restPouch(); };
-      field.addEventListener('pointerdown', down);
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', upH);
-      window.addEventListener('pointercancel', cancelAim);
-
-      const stop = loop((dt) => {
-        if (done) return false;
-        t += dt;
-
-        // dodge charges tick back up
-        if (dodges < dodgeMax) {
-          rechT -= dt;
-          if (rechT <= 0) { dodges++; rechT = rechargeEvery; renderPips(); }
-        }
-
-        // path + easing dodge offset
-        const pos = pathAt(t);
-        if (foe.dashT > 0) { foe.dashT -= dt; if (foe.dashT <= 0) { foe.otx = 0; foe.oty = 0; } }
-        const k = Math.min(1, dt * 14);
-        foe.ox += (foe.otx - foe.ox) * k;
-        foe.oy += (foe.oty - foe.oy) * k;
-        foe.x = clamp(pos.x + foe.ox, foe.r, W - foe.r);
-        foe.y = clamp(pos.y + foe.oy, foe.r, H * 0.66);
-        foeEl.style.left = (foe.x - foe.r) + 'px'; foeEl.style.top = (foe.y - foe.r) + 'px';
-        reticle.style.left = foe.x + 'px'; reticle.style.top = foe.y + 'px';
-        reticle.classList.toggle('spent', dodges === 0);
-
-        if (proj) {
-          proj.x += proj.vx * dt; proj.y += proj.vy * dt; proj.vy += G * dt;
-          stoneEl.style.left = proj.x + 'px'; stoneEl.style.top = proj.y + 'px';
-          const dist = Math.hypot(proj.x - foe.x, proj.y - foe.y);
-
-          // one dodge per stone, and only while he has a charge left
-          if (!proj.baited && dodges > 0 && dist < foe.r * 2.0) {
-            proj.baited = true;
-            dodges--; renderPips();
-            if (dodges < dodgeMax) rechT = rechargeEvery;
-            // snap perpendicular to the stone's flight, away from where it's headed
-            const sv = Math.hypot(proj.vx, proj.vy) || 1;
-            let px = -proj.vy / sv, py = proj.vx / sv;
-            if ((foe.x - proj.x) * px + (foe.y - proj.y) * py < 0) { px = -px; py = -py; }
-            foe.otx = px * foe.r * 2.6; foe.oty = py * foe.r * 2.0; foe.dashT = 0.3;
-            foeEl.classList.remove('dodge'); void foeEl.offsetWidth; foeEl.classList.add('dodge');
-            floatText(area, foe.x, foe.y - foe.r, 'Dodged!', 'bad');
-            S.swipe(); buzz(12);
-          }
-
-          if (dist < foe.r + 8) {
-            sparkle(field, foe.x, foe.y, 9); floatText(area, foe.x, foe.y, 'BONK!', 'good');
-            foeEl.classList.remove('hit'); void foeEl.offsetWidth; foeEl.classList.add('hit');
-            hp--; hpEl.textContent = '❤'.repeat(Math.max(0, hp)); S.slingThwack(); buzz(40);
-            proj = null; stoneEl.hidden = true;
-            if (hp <= 0) return finish(true);
-            // A landed hit also ends the round when it was the last stone —
-            // otherwise the game sits there with nothing left to throw and no
-            // projectile in flight, waiting for an outcome that cannot arrive.
-            if (stones <= 0) return finish(false);
-          } else if (proj.x < -30 || proj.x > W + 30 || proj.y > H + 30) {
-            proj = null; stoneEl.hidden = true;
-            if (stones <= 0) return finish(false);
-          }
-        }
-      });
-
-      renderPips();
-
-      function finish(win) {
-        if (done) return false; done = true; stop();
-        field.removeEventListener('pointerdown', down);
-        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', upH);
-        window.removeEventListener('pointercancel', cancelAim); window.removeEventListener('resize', measure);
-        if (!win) sfx(ctx.foe.sfx, 0.7);
-        resolve({ win, stars: win ? (stones >= Math.ceil(stones0 * 0.3) ? 3 : 2) : 1 });
-        return false;
-      }
-    });
-  }
-};
+const build = rig({ id: 'slingshot', set: 'sky', foe: 3.0, hero: 1.6, bar: d => d <= 4 ? 6 : d <= 8 ? 8 : 9 }, G => {
+  const { A, H, hero, foe } = G, FZ = -4.0, SZ = G.HZ - .1, sling = A.prop('sling', { s: 1.0 }), stone = A.prop('shard', { s: .75, tint: 0xfff0d0, rim: TEAL, rimK: .8 }), bandA = A.rope({ r: .035, c: 0x6a2a14, n: 6 }), bandB = A.rope({ r: .035, c: 0x6a2a14, n: 6 }), beads = [], max = G.d <= 3 ? 1 : G.d <= 8 ? 2 : 3, shots = [], top = 1.12, gr = 9; let left = max, back = 0, aim = null, sx = 0, sy = 0, cool = 0, t = 0, side = 0, dive = null, next = G.mix(11, 7.5), load = 1;
+  for (let i = 0; i < max; i++) beads.push(A.prop('pearl', { s: .30, tint: 0xffc23a, rim: GOLD, rimK: 1.4 })); sling.position.set(0, .82, SZ); sling.rotation.x = -.16; G.set(hero, -1.25, SZ + .05); G.set(foe, 0, FZ, 2.2); hero.lock = foe.lock = true; hero.lookAt(0, -4); A.jump({ x: -4, y: -5.6, z: -5, ly: 1.6 }); A.cam({ y: -3.7, z: -1.8, ly: .9 }, 1.6);
+  const HOME = () => ({ x: 0, y: .82 + top, z: SZ + .05 }), vel = a => { const T = .62; return { vx: a.x / T, vy: (a.y - HOME().y) / T + gr * T / 2, vz: (FZ - SZ) / T, T }; };
+  function fire() { if (!aim || cool > 0 || aim.p < .16) { aim = null; return; } const v = vel(aim), h = HOME(), g = A.prop('shard', { s: .75, tint: 0xfff0d0, rim: TEAL, rimK: 1 }); shots.push({ g, ...h, ...v, t: 0, seen: false }); aim = null; cool = G.mix(.42, .5); load = 0; S.slingThwack ? S.slingThwack() : S.swipe(); hero.play('hop', 1.6); A.burst(h, { k: 'spark', n: 6, v: 4, s: .22, life: .25, c: TEAL }); }
+  function slip(s) { left--; back = G.mix(3.4, 2.0); side = foe.x > .9 ? -1 : foe.x < -.9 ? 1 : Math.random() < .5 ? -1 : 1; const x0 = foe.x; S.whoosh(); A.tween(.16, p => { foe.x = x0 + side * 1.9 * p; A.emit({ k: 'smoke', x: x0 + side * 1.9 * p, y: foe.y + 1, z: foe.z, s: .5, s1: .9, life: .25, c: 0xffe49a, a: .45, add: .7 }); }); off = side * 1.9 + off; A.text({ x: foe.x, y: foe.y + foe.h, z: foe.z }, 'Dodged!', 'bad'); if (left === 0) { H.call('Now!', 'gold'); S.drawSignal(); } }
+  let off = 0; async function swoop() { const m = dive = A.mark('circle', { x: 0, z: SZ, r: 1.5, life: G.mix(2.6, 1.8), c: RED }); foe.rimK = 0; foe.rim(RED, 1.8); S.bossWarn(); H.call('He dives!', 'bad'); await G.pass(m.life); if (dive !== m) return; dive = null; sfx(G.ctx.foe.sfx, .35); const x = foe.x, y = foe.y; await G.leap(foe, -.5, SZ - 1.3, .2, 0, .3); S.diveSlam(); G.hurt('Bonk!'); aim = null; await G.pass(.25); calm(); await G.leap(foe, x, FZ, .45, 1, y); foe.lock = true; }
+  const calm = () => { dive = null; foe.rim(0x9a3cff, .8); foe.rimK = .8; next = G.mix(10, 6.5); };
+  return { run() { G.state = 'fight'; H.tip('Drag back to aim, let go to fire'); A.after(5, () => { if (!G.over) H.tip('He dodges while he has gold beads'); }); A.after(11, () => H.tip('')); }, over() { sling.visible = stone.visible = bandA.visible = bandB.visible = false; beads.forEach(b => { b.visible = false; }); shots.splice(0).forEach(s => A.drop(s.g)); }, api: { aim(x, y) { aim = { x, y, p: 1 }; }, fire }, s: () => ({ left, cool, dive: !!dive, shots, fx: foe.x, fy: foe.y + foe.h * .5, T: .62, sweep: at }),
+    tick(dt, raw, live) {
+      if (G.over) return; cool = Math.max(0, cool - dt); load = Math.min(1, load + dt * 2.6); if (left < max) { back -= dt; if (back <= 0) { left++; back = G.mix(3.4, 2.0) * .8; S.tick(); } } off *= Math.exp(-dt * .9);
+      if (live && !dive) { next -= dt; if (next <= 0) swoop(); } if (dive || foe.y > 1) { if (!dive) t += dt; const q = at(0), e = 1 - Math.exp(-dt * 7); if (!(foe.y < 1.2)) { foe.x += (q.x - foe.x) * e; foe.y += (q.y - foe.y) * e; foe.z += (FZ - foe.z) * e; } } foe.lookAt(0, SZ);
+      beads.forEach((b, i) => { b.visible = i < left; const a = A.time * 2.4 + i * 6.283 / max; b.position.set(foe.x + Math.sin(a) * 1.5, foe.y + foe.h * .5 + Math.sin(a * 1.3) * .3, foe.z + Math.cos(a) * 1.3); });
+      const q = G.axis(); if (live && (q.x || q.z)) { aim = aim || { x: 0, y: 2.6, p: 1 }; aim.x = clamp(aim.x + q.x * dt * 4, -4, 4); aim.y = clamp(aim.y - q.z * dt * 4, .5, 5.5); }
+      for (const s of shots.slice()) { s.t += dt; s.x += s.vx * dt; s.vy -= gr * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.g.position.set(s.x, s.y, s.z); s.g.rotation.x += dt * 12; A.emit({ k: 'glow', x: s.x, y: s.y, z: s.z, s: .3, s1: .05, life: .22, c: TEAL }); const f = foe.at, land = { x: s.x + s.vx * (s.T - s.t), y: HOME().y + (s.vy + gr * s.t) * s.T - gr * s.T * s.T / 2 }; if (!s.seen && s.t > s.T * .52 && !dive && left > 0 && Math.hypot(land.x - f.x, land.y - f.y) < 1.35) { s.seen = true; slip(s); }
+        if (Math.abs(s.z - f.z) < .6 && Math.hypot(s.x - f.x, s.y - f.y) < (dive ? 1.7 : 1.18)) { shots.splice(shots.indexOf(s), 1); A.drop(s.g); const was = !!dive; if (dive) { dive.kill(); calm(); } A.debris(s, 5, 5); if (G.score(1, { at: s, text: was ? 'Smack!' : 'Got him!', big: 1.4 })) return; left = max; back = G.mix(3.4, 2.0); continue; } if (s.t > s.T * 1.7 || s.y < 0) { shots.splice(shots.indexOf(s), 1); A.debris({ x: s.x, y: .1, z: s.z }, 3, 3); A.drop(s.g); } }
+      const h = HOME(), p = aim ? aim.p : 0, pull = { x: h.x - (aim ? aim.x * .16 * p : 0), y: h.y - .25 - .42 * p * (aim ? .5 + aim.y * .13 : 0), z: h.z + .15 + .6 * p }; stone.visible = load > .5; stone.position.set(pull.x, pull.y, pull.z); stone.rotation.y += dt; for (const [r, s] of [[bandA, -1], [bandB, 1]]) { const a = { x: s * .5, y: .82 + 1.06, z: SZ - .17 }; r.set(u => ({ x: a.x + (pull.x + s * .12 - a.x) * u, y: a.y + (pull.y - a.y) * u, z: a.z + (pull.z - a.z) * u })); } hero.crouch = p * .7; hero.tilt = p * .1;
+      if (aim) { const v = vel(aim); for (let i = 1; i <= 11; i++) { const u = v.T * i / 11; A.dot({ k: 'glow', x: h.x + v.vx * u, y: h.y + v.vy * u - gr * u * u / 2, z: h.z + v.vz * u, s: .12, c: 0xffffff, a: .9 }); } const on = Math.hypot(aim.x - foe.x, aim.y - foe.y - foe.h * .5) < 1.1; A.dot({ k: 'ring', x: aim.x, y: aim.y, z: FZ + .3, s: .62, c: on ? GOLD : TEAL }); A.dot({ k: 'flare', x: aim.x, y: aim.y, z: FZ + .3, s: .4, c: on ? GOLD : TEAL, r: 0 }); }
+    },
+    input: { down(e) { sx = e.clientX; sy = e.clientY; }, move(e) { const L = Math.min(A.W, A.H), dx = e.clientX - sx, dy = e.clientY - sy, l = Math.hypot(dx, dy); if (l < 8) { aim = null; return; } const X = Math.min(4, A.pane(FZ).w); aim = { x: clamp(-dx / (L * .30) * X, -X, X), y: clamp(.9 + dy / (L * .34) * 3.6, .4, 5.6), p: clamp(l / (L * .22), 0, 1) }; }, up: fire, keys(k, on) { if (on && (k === ' ' || k === 'Enter')) fire(); } } };
+  function at(u) { const w = G.mix(1.05, 1.7), X = Math.min(2.6, A.pane(FZ).w - .9), T = (t + u) * w; return { x: clamp(Math.sin(T) * X + off, -X - .5, X + .5), y: 1.9 + .65 * Math.sin(T * 1.7) }; }
+});
+export default duel({ id: 'slingshot', name: 'Untouchable', icon: '🪃', more: true, howto: 'DRAG BACK to aim, let go to fire. He dodges while he has GOLD beads: make him spend them, then hit him!', star3: 'Never let him dive on you', build, flat });
