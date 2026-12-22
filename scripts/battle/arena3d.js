@@ -187,6 +187,8 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     q.set = f => { for (let i = 0; i <= n; i++) { const p = f(i / n), a = f(Math.max(0, i / n - .01)), b = f(Math.min(1, i / n + .01)); T.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize(); U.set(0, 1, 0); if (Math.abs(T.y) > .95) U.set(1, 0, 0); W.crossVectors(T, U).normalize(); U.crossVectors(W, T); const R = r * (1 + .12 * Math.sin(i * 2.4)); for (let j = 0; j < S; j++) { const h = j / S * 6.2832, x = Math.cos(h), y = Math.sin(h), o = (i * S + j) * 3; A.set(W.x * x + U.x * y, W.y * x + U.y * y, W.z * x + U.z * y); nor[o] = A.x; nor[o + 1] = A.y; nor[o + 2] = A.z; pos[o] = p.x + A.x * R; pos[o + 1] = p.y + A.y * R; pos[o + 2] = p.z + A.z * R; } } g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; };
     q.tint = h => { m.color.set(h); m.emissive.set(h); }; return q;
   }
+  /* a painted cut-out that always faces the camera: the little fish */
+  function sprite(file, size = 1) { const t = texL.load(`assets/art/icons/${file}.webp`); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.SpriteMaterial({ map: t, toneMapped: false }), q = new THREE.Sprite(m); q.scale.setScalar(size); scene.add(q); mats.push(m); (arena.trash ||= []).push(t); q.mat = m; return q; }
   const drop = g => { scene.remove(g); if (g.mat) { g.mat.dispose(); mats.splice(mats.indexOf(g.mat), 1); } };
   const RUB = 36, rubble = new THREE.InstancedMesh(kit.shard.geometry, kit.shard.material.clone(), RUB), bits = Array.from({ length: RUB }, () => ({ t: 0 })); let bitI = 0; rubble.frustumCulled = false; rubble.castShadow = true; scene.add(rubble); const kS = kit.shard.scale.x, m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(), hide = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < RUB; i++) rubble.setMatrixAt(i, hide);
   rubble.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -221,7 +223,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     A.turn = A.face; actors.push(A); return A;
   }
   function moveActor(a, dt, raw) {
-    if (!a.lock) { const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), v = Math.min(a.speed, d * 14); const X = d > .001 ? dx / d * v : 0, Z = d > .001 ? dz / d * v : 0, e = 1 - Math.exp(-dt * 18); a.vx += (X - a.vx) * e; a.vz += (Z - a.vz) * e; a.x += a.vx * dt; a.z += a.vz * dt; }
+    if (!a.lock && !a.pin) { const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), v = Math.min(a.speed, d * 14); const X = d > .001 ? dx / d * v : 0, Z = d > .001 ? dz / d * v : 0, e = 1 - Math.exp(-dt * 18); a.vx += (X - a.vx) * e; a.vz += (Z - a.vz) * e; a.x += a.vx * dt; a.z += a.vz * dt; }
     const sp = Math.hypot(a.vx, a.vz), run = a.lock ? 0 : Math.min(1, sp / 5); a.ph += dt * (7 + sp * 1.3);
     const df = Math.atan2(Math.sin(a.face - a.turn), Math.cos(a.face - a.turn)); a.turn += df * (1 - Math.exp(-dt * 12));
     a.sv += (-a.sq * 260 - a.sv * 17) * dt; a.sq = clamp(a.sq + a.sv * dt, -.38, .38);
@@ -262,10 +264,14 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   /* ── clock ── */
   let raf = 0, last = 0, closed = false, scale = 1, slowT = 0, upd = null, frames = 0, ms = 16, warm = 0; const jobs = [];
   const arena = {
-    THREE, scene, root, set, emit, dot, sheet, rope, pick, pane, kit, burst, flame, pool, mark, prop, drop, debris, actor, actors, toGround, toScreen, bounds, zMax, P, held: false, time: 0,
+    THREE, scene, root, set, emit, dot, sheet, rope, sprite, pick, pane, kit, burst, flame, pool, mark, prop, drop, debris, actor, actors, toGround, toScreen, bounds, zMax, P, held: false, time: 0,
     get W() { return W; }, get H() { return H; }, get wide() { return vk === 'l'; }, get calm() { return c.calm; }, pools, setU, lights: { key, rim1, rim2, fill, fire },
     shake(v) { if (!c.calm) shake = Math.max(shake, v); }, slow(k, t) { if (!c.calm || k > .3) { scale = k; slowT = t; } },
     cam(o, k = 4) { Object.assign(want, { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, zoom: 1 }, o); camK = k; }, jump(o) { Object.assign(want, o); Object.assign(cur, want); },
+    /* what would be seen from another camera position: measure there, then come back */
+    measure(o, fn) { const c0 = { ...cur }, s0 = shake; Object.assign(cur, { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, zoom: 1 }, o); shake = 0; aimCam(); const v = fn(); Object.assign(cur, c0); shake = s0; aimCam(); return v; },
+    /* a body steered from outside: placed exactly, but it still runs and leans */
+    go(a, x, z, dt) { const e = 1 - Math.exp(-dt * 16), k = 1 / Math.max(dt, .001); a.pin = true; a.vx += (clamp((x - a.x) * k, -14, 14) - a.vx) * e; a.vz += (clamp((z - a.z) * k, -14, 14) - a.vz) * e; a.x = a.tx = x; a.z = a.tz = z; },
     /* run fn(p) over t seconds of arena time */
     tween: (t, fn) => new Promise(ok => jobs.push({ t: 0, d: t, fn, ok })), after: (t, fn) => { jobs.push({ t: 0, d: t, ok: fn }); }, clearJobs() { jobs.length = 0; },
     text(p, s, cls) { const q = toScreen(p); floatText(root, clamp(q.x, 50, W - 50), clamp(q.y, 70, H - 40), s, cls); },
@@ -329,49 +335,18 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   return arena;
 }
 
-/* ── the plate the player reads: hearts, the foe's bar, call-outs, the action seal ── */
-export function hud(arena, ctx, { hearts, bar, action }) {
+/* ── the plate the player reads: hearts, tally, the foe's bar or the time left, call-outs,
+   and at the bottom whatever the game is worked with ── */
+export function hud(arena, ctx, { hearts = 0, bar = 0, time = false, tally = '', low = '' }) {
   const r = arena.root; r.insertAdjacentHTML('beforeend', `
-    <div class="a3-top"><div class="a3-me"><img src="${petImg(ctx.hero)}" alt=""><span class="a3-hearts"></span></div>
-      <div class="a3-foe"><b>${ctx.foe.name}</b><div class="a3-bar">${'<i></i>'.repeat(bar)}</div></div></div>
-    <div class="a3-call"></div><div class="a3-tip"></div>${action ? `<button class="a3-act" type="button"><i></i><b>${action}</b></button>` : ''}`);
-  const $ = s => r.querySelector(s), hs = $('.a3-hearts'), pips = [...r.querySelectorAll('.a3-bar i')], call = $('.a3-call'), tip = $('.a3-tip'), act = $('.a3-act');
-  /* an extra dial under the call-outs: tension, squeeze, stamina */
-  const gauge = label => { const g = el('div', 'a3-gauge', `<b>${label}</b><span><i></i></span>`); r.append(g); const i = g.querySelector('i'); return { el: g, set(p, hot) { i.style.transform = `scaleX(${clamp(p, 0, 1).toFixed(3)})`; g.classList.toggle('hot', !!hot); }, show(v) { g.classList.toggle('on', v); } }; };
-  /* two seals for the thumbs; the whole half of the screen answers to each */
-  const pads = (a, b) => { const mk = (t, c) => { const e = el('div', 'a3-pad ' + c, `<i></i><b>${t}</b>`); r.append(e); return e; }, q = [mk(a, 'l'), mk(b, 'r')]; return { on(i, v = true) { q[i].classList.toggle('on', v); }, tap(i) { q[i].classList.remove('tap'); void q[i].offsetWidth; q[i].classList.add('tap'); }, hide() { q.forEach(e => e.remove()); } }; };
-  const h = { act, gauge, pads, hearts(n) { const t = '❤'.repeat(Math.max(0, n)) + '🖤'.repeat(Math.max(0, hearts - n)); if (h._h !== t) { h._h = t; hs.textContent = t; if (h._n > n) { hs.classList.remove('hit'); void hs.offsetWidth; hs.classList.add('hit'); r.classList.remove('hurtv'); void r.offsetWidth; r.classList.add('hurtv'); } h._n = n; } },
-    bar(n) { pips.forEach((p, i) => p.classList.toggle('off', i >= n)); }, 
+    <div class="a3-top"><div class="a3-me"><img src="${petImg(ctx.hero)}" alt=""><div>${hearts ? '<span class="a3-hearts"></span>' : ''}${tally ? '<span class="a3-tally"></span>' : ''}</div></div>
+      <div class="a3-foe"><b>${ctx.foe.name}</b>${bar ? `<div class="a3-bar">${'<i></i>'.repeat(bar)}</div>` : ''}${time ? '<div class="a3-time"><i></i></div>' : ''}</div></div>
+    <div class="a3-call"></div><div class="a3-low">${low}<div class="a3-tip"></div></div>`);
+  const $ = s => r.querySelector(s), hs = $('.a3-hearts'), pips = [...r.querySelectorAll('.a3-bar i')], call = $('.a3-call'), tip = $('.a3-tip'), tl = $('.a3-time i'), ta = $('.a3-tally'), lowEl = $('.a3-low');
+  const h = { $, low: lowEl, hearts(n) { if (!hs) return; const t = '❤'.repeat(Math.max(0, n)) + '🖤'.repeat(Math.max(0, hearts - n)); if (h._h !== t) { h._h = t; hs.textContent = t; if (h._n > n) { hs.classList.remove('hit'); void hs.offsetWidth; hs.classList.add('hit'); r.classList.remove('hurtv'); void r.offsetWidth; r.classList.add('hurtv'); } h._n = n; } },
+    bar(n) { pips.forEach((p, i) => p.classList.toggle('off', i >= n)); }, time(p) { if (tl) { tl.style.transform = `scaleX(${clamp(p, 0, 1).toFixed(3)})`; tl.parentNode.classList.toggle('late', p < .25); } },
+    tally(t) { if (ta && h._ta !== t) { h._ta = t; ta.innerHTML = t; } },
     call(t, cls = '') { call.className = 'a3-call'; void call.offsetWidth; call.textContent = t; call.className = 'a3-call show ' + cls; },
-    tip(t) { if (h._t !== t) { h._t = t; tip.textContent = t; tip.classList.toggle('on', !!t); } },
-    meter(p) { if (!act) return; act.style.setProperty('--p', p.toFixed(3)); act.classList.toggle('ready', p >= 1); } };
-  h.hearts(hearts); h.bar(bar); return h;
-}
-
-/* ── the power ring: hold to gather, let go on the gold ── */
-export function powerRing(arena, { time = 1.1, width = .17 }) {
-  const { THREE } = arena, u = { uP: { value: 0 }, uB: { value: new THREE.Vector2(.6, .78) }, uA: { value: 0 }, uT: { value: 0 }, uHot: { value: 0 } };
-  const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: 'varying vec2 q; void main(){ q = position.xy * 2.; vec4 c = modelViewMatrix * vec4(0.,0.,0.,1.); c.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * c; }',
-    fragmentShader: SST + `uniform float uP, uA, uT, uHot; uniform vec2 uB; varying vec2 q;
-      void main(){ float r = length(q) , an = atan(q.y, q.x); vec4 o = vec4(0.); float w = fwidth(r) * 1.5;
-        #define LAY(C,K) o = vec4(mix(o.rgb, C, K), max(o.a, K))
-        float disc = sst(1., 1. - w, r); LAY(vec3(.02,.05,.055), disc * .50);
-        float band = sst(uB.x - w, uB.x, r) * sst(uB.y + w, uB.y, r), mid = (uB.x + uB.y) * .5, hw = (uB.y - uB.x) * .19; float ray = .5 + .5 * sst(.35, .65, abs(fract(an / 6.28318 * 32.) - .5) * 2.);
-        LAY(mix(vec3(.62,.36,.07), vec3(.95,.66,.20), ray), band * .92); LAY(vec3(1.,.95,.76), band * sst(hw + w, hw, abs(r - mid)));
-        float rim = sst(.945, .955, r) * disc; LAY(vec3(.86,.60,.20), rim);
-        float f = sst(uP, uP - w * 2., r); vec3 fc = mix(vec3(.75,.13,.07), vec3(1.,.55,.16), uHot); LAY(fc, f * .62 * step(.01, uP) * (.55 + .45 * sst(uP - .35, uP, r))); float ed = sst(.022 + w, .012, abs(r - uP)) * step(.01, uP); LAY(vec3(1.,.97,.88), ed);
-        o.a *= uA; gl_FragColor = vec4(o.rgb, 1.);
-#include <colorspace_fragment>
-        gl_FragColor = vec4(gl_FragColor.rgb * o.a, o.a);
-      }` });
-  const g = new THREE.PlaneGeometry(1, 1), mesh = new THREE.Mesh(g, m); mesh.renderOrder = 40; mesh.visible = false; mesh.frustumCulled = false; arena.scene.add(mesh); (arena.trash ||= []).push(m, g);
-  const R = { open: false, on: false, p: 0, w: width,
-    show(at, size) { R.open = true; R.on = false; R.p = 0; const b = rand(.52, .92 - R.w); u.uB.value.set(b, b + R.w); mesh.position.set(at.x, at.y, at.z); R.size = size; mesh.scale.setScalar(size * 1.5); mesh.visible = true; }, 
-    at(x, y, z) { mesh.position.set(x, y, z); }, hide() { R.open = R.on = false; }, press() { if (R.open) { R.on = true; R.p = 0; } },
-    /* 2 dead centre · 1 on the gold · 0 off it */
-    grade() { const b = u.uB.value, d = Math.abs(R.p - (b.x + b.y) / 2); return d <= R.w * .24 ? 2 : d <= R.w * .5 + .012 ? 1 : 0; }, get band() { return u.uB.value; },
-    release() { const v = R.grade(); R.on = false; R.open = false; return v; },
-    update(dt, raw) { const a = u.uA.value; u.uA.value = clamp(a + (R.open ? 1 : -1) * raw * 7, 0, 1); if (!R.open && a <= 0) mesh.visible = false; mesh.scale.setScalar(R.size * (R.open ? 1 + .5 * (1 - u.uA.value) : 1 + .25 * (1 - u.uA.value))); if (R.on) R.p += dt / (R.time || time); u.uP.value = Math.min(1, R.p); u.uHot.value = R.grade() ? 1 : 0; if (R.on && R.p >= 1.04) { R.on = false; return 'over'; } } };
-  return R;
+    tip(t) { if (h._t !== t) { h._t = t; if (t) tip.textContent = t; tip.classList.toggle('on', !!t); } } };
+  h.hearts(hearts); h.bar(bar); h.time(1); return h;
 }

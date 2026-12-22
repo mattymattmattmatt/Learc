@@ -1,31 +1,32 @@
-/* Fin Smash → a pearl, a court, and a shark who hits back.
-   DRAG to slide across and send the pearl home. Where it meets you sets
-   the angle. TAP just as it arrives to smash it: a smashed pearl drives
-   straight through his armour. Break every plate, or hit him square. */
-import { clamp, rand, S } from '../util.js';
-import { duel, rig, GOLD, RED, TEAL } from './live.js';
+/* Fin Smash in the arena: slide the log to keep the pearl alive and shatter
+   every brick of his wall. Three pearls, and no more. */
+import { clamp, rand, buzz, S } from '../util.js';
+import { duel, rig, GOLD, TEAL } from './live.js';
 import flat from './flat/paddle.js';
 
-const build = rig({ id: 'paddle', set: 'sea', foe: 3.3, hero: 1.75, bar: (d, k) => 15 + Math.round(6 * k) }, G => {
-  const { A, H, hero, foe } = G, HZ = G.HZ - .1, X = Math.min(3.4, A.bounds(HZ) + .30), WZ = -5.0, ball = A.prop('pearl', { s: .82, rim: TEAL, rimK: .7 }), plates = []; let b = null, smash = -9, sx = 0, hx = 0, trav = 0, t0 = 0, v0 = G.mix(5.0, 7.8), rally = 0;
-  const cols = A.wide ? 6 : 4, rows = G.d > 3 ? 3 : 2, sp = X * 2 / cols; function wall() { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const p = A.prop('plate', { s: Math.min(.62, sp * .52), rim: 0x9a3cff, rimK: .4 }); const o = { p, x: -X + sp * (c + .5), z: -3.7 + r * .95 - .45 * (rows - 2), on: true }; p.position.set(o.x, .72, o.z); p.rotation.set(1.42, 0, 0, 'YXZ'); plates.push(o); } } wall();
-  G.set(hero, 0, HZ); G.set(foe, 0, -5.9); foe.speed = G.mix(2.2, 4.4); hero.speed = 16; ball.visible = false; A.jump({ x: -3.6, y: -5.4, z: -5, ly: .6 }); A.cam({ y: -.2, z: -.4 }, 1.5); const rail = [-1, 1].map(s => { const m = A.mark('lane', { x: s * (X + .32), z: (HZ + WZ) / 2, w: .22, len: HZ - WZ + 1.4, c: TEAL, hold: true, a: .7 }); m.p = 0; return m; });
-  async function serve() { G.state = 'serve'; ball.visible = false; b = null; await G.pass(.55); foe.play('spit', 1.4); S.whoosh(); ball.visible = true; const a = rand(-.45, .45); b = { x: foe.x, z: -2.0, vx: Math.sin(a) * v0 * .8, vz: Math.cos(a) * v0 * .8, v: v0, power: 0 }; rally = 0; G.state = 'play'; }
-  const crack = o => { o.on = false; const p = o.p.position; S.brickBreak(); A.debris({ x: p.x, y: p.y, z: p.z }, 5, 5, 0xd8a850, .35); A.hit({ x: p.x, y: p.y, z: p.z + .2 }, GOLD, .6); A.drop(o.p); plates.splice(plates.indexOf(o), 1); };
-  function norm() { const l = Math.hypot(b.vx, b.vz) || 1; b.vx *= b.v / l; b.vz *= b.v / l; const m = b.v * .45; if (Math.abs(b.vz) < m) { b.vz = m * Math.sign(b.vz || 1); b.vx = Math.sign(b.vx) * Math.sqrt(Math.max(0, b.v * b.v - m * m)); } }
-  function move(h) {
-    b.x += b.vx * h; b.z += b.vz * h; if (Math.abs(b.x) > X) { b.x = X * Math.sign(b.x); b.vx *= -1; S.paddleBounce(); A.burst({ x: b.x, y: .5, z: b.z }, { k: 'spark', n: 5, v: 4, s: .2, life: .25, c: TEAL }); }
-    for (const o of plates.slice()) { const dx = b.x - o.x, dz = b.z - o.z; if (Math.abs(dx) < sp * .5 && Math.abs(dz) < .5 && b.vz * dz <= 0) { crack(o); if (b.power > 0) b.power--; else { b.vz *= -1; } if (G.score(1, { at: { x: o.x, y: .8, z: o.z }, big: .55 })) return; if (!plates.length) A.after(.6, () => { if (!G.over) wall(); }); break; } }
-    if (b.z < foe.z + 1.4 && b.vz < 0) { if (Math.abs(b.x - foe.x) < 1.25) { b.vz = Math.abs(b.vz); b.power = 0; if (G.score(1, { at: { x: b.x, y: 1, z: b.z }, text: 'Right on the nose!', big: 1.3 })) return; b.vx = rand(-.6, .6) * b.v; norm(); } else if (b.z < WZ - .2) { b.vz *= -1; b.power = 0; S.paddleBounce(); if (Math.random() < .3 + .4 * G.k) { b.v *= 1.12; norm(); } } }
-    if (b.vz > 0 && b.z > HZ - .62 && b.z < HZ + .3) { const o = b.x - hero.x; if (Math.abs(o) < 1.12) { const hard = A.time - smash < .30; rally++; b.v = Math.min(v0 * 1.55, b.v + .14) * (hard && b.v < v0 * 1.4 ? 1.12 : 1); b.vz = -Math.abs(b.vz); b.vx = clamp(o * .85 + hero.vx * .02, -.95, .95) * b.v; norm(); b.power = hard ? 2 : 0; hero.play(hard ? 'lunge' : 'hop', 1.8); hero.thump(-3); if (hard) { S.strikeGreen(); A.shake(.45); A.hit({ x: b.x, y: .6, z: b.z }, GOLD, .8); A.text(hero.at, 'Smash!', 'good'); } else { S.paddleBounce(); A.burst({ x: b.x, y: .5, z: b.z }, { k: 'spark', n: 7, v: 5, s: .25, life: .3, c: TEAL }); } } }
-    if (b.z > HZ + 1.5) { b = null; ball.visible = false; S.splash(); G.hurt('It got past!'); if (!G.over) serve(); }
-  }
-  const put = x => { hero.tx = clamp(x, -X + .3, X - .3); }, tap = () => { smash = A.time; hero.thump(4); };
-  return { run() { H.tip('Drag to send it back'); A.after(5, () => { if (!G.over) H.tip('Tap as it lands to smash'); }); A.after(10, () => H.tip('')); serve(); }, over() { plates.slice().forEach(o => { A.debris(o.p.position, 2, 5, 0xd8a850, .3); A.drop(o.p); }); plates.length = 0; ball.visible = false; b = null; rail.forEach(r => r.kill()); }, api: { put, tap }, s: () => ({ b, plates, X, HZ }),
-    tick(dt, raw, live) {
-      hero.lookAt(b ? b.x * .5 : 0, -6); if (!G.over) { hero.tz = HZ; foe.tz = -5.9; const a = G.axis().x; if (a) put(hero.x + a * 1.8); } if (b && live) { const n = 3; for (let i = 0; i < n && b && !G.over; i++) move(dt / n); if (b && !G.over) foe.tx = b.vz < 0 ? foe.x : clamp(Math.sin(A.time * .9) * 2.2, -X + 1, X - 1); }
-      foe.lookAt(b ? b.x : 0, HZ); plates.forEach((o, i) => { o.p.position.y = .72 + .05 * Math.sin(A.time * 2.4 + i); }); if (b) { ball.position.set(b.x, .44, b.z); ball.rotation.x += b.vz * dt * 2; ball.rotation.z -= b.vx * dt * 2; const c = b.power ? GOLD : TEAL; A.emit({ k: 'glow', x: b.x, y: .44, z: b.z, s: b.power ? .62 : .42, s1: .1, life: .28, c, a: .8 }); A.pool(b.x, 0, b.z, 1.4, c, .9); if (b.vz > 0) A.dot({ k: 'ring', x: b.x + b.vx / b.vz * Math.min(1.2, HZ - b.z), y: .15, z: Math.min(HZ, b.z + 1.2), s: .2, c, a: .5 }); }
-    },
-    input: { down(e) { sx = e.clientX; hx = hero.x; trav = 0; t0 = performance.now(); }, move(e) { trav += Math.abs(e.clientX - sx) > 0 ? 1 : 0; const p = A.toGround(sx, A.H * .8), q = A.toGround(e.clientX, A.H * .8); if (Math.abs(e.clientX - sx) > 4) put(hx + (q.x - p.x) * 1.25); }, up(e) { if (Math.abs(e.clientX - sx) < 12 && performance.now() - t0 < 300) tap(); }, keys(k, on) { if (on && (k === ' ' || k === 'Enter' || k === 'ArrowUp')) tap(); } } };
+const HUE = [0xe0523f, 0xf2b23c, 0x35a8ae, 0x86bf57];
+const build = rig({ id: 'paddle', set: 'sea', foe: 3.4, hero: 1.35, tally: true }, G => {
+  const { A, H, hero, foe, d } = G, F = G.floor(-5.5, G.HZ + .25, .6), M = 8, cols = 5, rows = clamp(2 + Math.floor(d / 4), 2, 4), pearl = A.prop('pearl', { s: .44, rim: TEAL, rimK: .8 }), log = A.prop('log', { s: 1 }), bricks = []; let pw, ph = 14, br, spd, px, balls = 3, held = 0, aim = 0, hit = 0; const ball = { x: 0, y: 0, vx: 0, vy: 0 };
+  const lay = () => { pw = clamp(F.W * .24, 70, 140); br = clamp(Math.min(F.W, F.H) * .028, 8, 13); spd = clamp(F.H * (.95 + d * .05), 480, 1200); px = clamp(px ?? F.W / 2 - pw / 2, 0, F.W - pw); log.scale.set(pw * F.k / 5.41, .36, .36); };
+  function wall() { bricks.splice(0).forEach(b => A.drop(b.g)); const bw = (F.W - M * (cols + 1)) / cols, bh = clamp(F.H * .05, 16, 26); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = M + c * (bw + M), y = 50 + r * (bh + M), g = A.prop('tile', { s: 1, tint: HUE[r % 4], rim: HUE[r % 4], rimK: .5 }), p = F.at(x + bw / 2, y + bh / 2); g.scale.set(bw * F.k / 1.9, 1.15, bh * F.k / 1.9); g.position.set(p.x, .04, p.z); g.mat.emissive.set(HUE[r % 4]); g.mat.emissiveIntensity = .22; bricks.push({ g, x, y, w: bw, h: bh, c: HUE[r % 4] }); } tally(); }
+  const tally = () => H.tally(`<span class="pearls">${'<i></i>'.repeat(balls)}${'<i class="off"></i>'.repeat(3 - balls)}</span> Bricks <b>${bricks.length}</b>`), serve = () => { ball.x = px + pw / 2; ball.y = F.H - 60; ball.vx = ball.vy = 0; aim = rand(-.6, .6) - Math.PI / 2; held = .5; };
+  lay(); wall(); serve(); G.set(foe, 0, -7.0); foe.lock = true; G.view({ y: .2, z: -.3 }, { x: -3.6, y: -5.4, z: -5, ly: .6 }); const inp = G.drag(F, p => { px = clamp(p.x - pw / 2, 0, F.W - pw); }, () => ({ x: px + pw / 2, y: 0 })); H.tip('Drag to move the paddle!');
+  const rail = [-1, 1].map(s => { const m = A.mark('lane', { x: s * (F.X + .1), z: -1.7, w: .2, len: 8.2, c: TEAL, hold: true, a: .7 }); m.p = 0; return m; });
+  return { resize() { lay(); wall(); serve(); }, input: { ...inp, key: dt => inp.key(dt, 620) }, over() { bricks.splice(0).forEach(b => { A.debris(b.g.position, 2, 5, b.c, .3); A.drop(b.g); }); pearl.visible = log.visible = false; rail.forEach(r => r.kill()); }, s: () => ({ F, ball, bricks, px, pw, held }),
+    tick(dt, live) {
+      if (G.over) return; const p = F.at(px + pw / 2, F.H - 15); log.position.set(p.x, .22, p.z); log.rotation.x -= (hero.vx || 0) * dt * .4; A.go(hero, p.x, p.z + .62, dt); hero.lookAt(ball.vy ? F.at(ball.x, 0).x * .4 : 0, -6); foe.x = Math.sin(A.time * .8) * .9; foe.lookAt(F.at(ball.x, 0).x, 0); hit = Math.max(0, hit - dt * 5);
+      if (live) {
+        if (held > 0) { held -= dt; ball.x = px + pw / 2; ball.y = F.H - 60; if (held <= 0) { ball.vx = Math.cos(aim) * spd; ball.vy = Math.sin(aim) * spd; S.paddleBounce(); } }
+        else {
+          const n = Math.ceil(spd * dt / 9); for (let q = 0; q < n; q++) {                     // small steps, so nothing is jumped over
+            const h = dt / n; ball.x += ball.vx * h; ball.y += ball.vy * h; if (ball.x < br) { ball.x = br; ball.vx = Math.abs(ball.vx); } if (ball.x > F.W - br) { ball.x = F.W - br; ball.vx = -Math.abs(ball.vx); } if (ball.y < br) { ball.y = br; ball.vy = Math.abs(ball.vy); } const py = F.H - 22;
+            if (ball.vy > 0 && ball.y + br > py && ball.y < py + ph && ball.x > px - br && ball.x < px + pw + br) { const a = clamp((ball.x - (px + pw / 2)) / (pw / 2), -1, 1) * 1.05; ball.vx = Math.sin(a) * spd; ball.vy = -Math.abs(Math.cos(a) * spd); ball.y = py - br - 1; S.paddleBounce(); buzz(8); hero.play('hop', 2); hero.thump(-3); A.burst(F.at(ball.x, ball.y, .3), { k: 'spark', n: 7, v: 5, s: .25, life: .3, c: TEAL }); }
+            for (let i = bricks.length - 1; i >= 0; i--) { const b = bricks[i]; if (ball.x > b.x - br && ball.x < b.x + b.w + br && ball.y > b.y - br && ball.y < b.y + b.h + br) { bricks.splice(i, 1); const c = b.g.position.clone(); c.y = .4; A.drop(b.g); S.brickBreak(); buzz(12); tally(); A.debris(c, 5, 5, b.c, .35); A.hit(c, b.c, .5); A.burst(c, { k: 'spark', n: 8, v: 6, s: .28, life: .35, c: GOLD }); A.shake(.15); ball.vy = -ball.vy; if (!bricks.length) return G.win(balls >= 3 ? 3 : 2); break; } }
+            if (ball.y > F.H + br * 2) { balls--; tally(); S.splash(); S.bad(); hero.play('ouch'); hero.flash(0xffffff); A.root.classList.remove('hurtv'); void A.root.offsetWidth; A.root.classList.add('hurtv'); A.shake(.7); buzz(60); if (balls <= 0) return G.lose(); serve(); break; }
+          }
+        }
+      }
+      const b = F.at(ball.x, ball.y, .30); pearl.position.set(b.x, b.y, b.z); pearl.rotation.x += ball.vy * dt * .06; pearl.rotation.z -= ball.vx * dt * .06; A.emit({ k: 'glow', ...b, s: .4, s1: .08, life: .24, c: TEAL, a: .8 }); A.dot({ k: 'glow', ...b, s: .55, c: TEAL, a: .55 }); A.pool(b.x, 0, b.z, 1.3, TEAL, .9);
+    } };
 });
-export default duel({ id: 'paddle', name: 'Fin Smash', icon: '🏓', more: true, howto: 'DRAG to knock the pearl back and break his armour. TAP as it reaches you to smash it straight through!', star3: 'Never let the pearl past', build, flat });
+export default duel({ id: 'paddle', build, flat });
