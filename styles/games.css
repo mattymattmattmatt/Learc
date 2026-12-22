@@ -272,3 +272,12 @@
 .a3-sign{font-family:var(--display);font-size:1.7rem;line-height:1;padding:7px 26px 5px;border-radius:18px;color:#fff3d2;text-shadow:0 2px 2px rgba(0,0,0,.6);background:linear-gradient(180deg,#5d8f4a,#33602a);box-shadow:0 0 0 2px #6b4714,0 0 0 3.5px #e2b04a,0 5px 12px rgba(0,0,0,.5);} .a3-sign.warn{background:linear-gradient(180deg,#d59a33,#8a5410);} .a3-sign.red{background:linear-gradient(180deg,#e8604f,#8d2219);}
 .a3-low .bf-sqbar{width:min(86%,460px);flex:none;} .a3-low .mem-status{font-size:1.25rem;}
 .a3-tally .pearls{display:inline-flex;gap:4px;margin-right:6px;vertical-align:-.1em;} .a3-tally .pearls i{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d7f0ea 40%,#7fb3ab);box-shadow:0 0 0 1.5px #4b300c,0 2px 3px #000;} .a3-tally .pearls i.off{background:#152122;opacity:.7;}
+@media (orientation:landscape) and (max-height:520px){
+/* wide phones: the meter lies along the bottom edge and the button sits under the right thumb, so the court stays clear */
+.a3-low:has(.tap-pad){left:16px;right:16px;} .a3-low .tap-pad{position:absolute;right:0;bottom:0;width:25%;min-height:64px;font-size:1.15rem;padding:0 8px;} .a3-low .ps-bar,.a3-low .tow-track{width:44%;height:32px;margin:0 0 2px;} .a3-low .tow-knot{width:36px;height:36px;} .a3-low:has(.tap-pad) :is(.ps-swings,.tow-taps){position:absolute;left:0;bottom:6px;margin:0;font-size:1.1rem;} .a3-low:has(.tap-pad) .a3-tip{font-size:.98rem;}
+.a3-low .a3-sign{position:absolute;left:0;bottom:4px;font-size:1.5rem;}
+.a3-low .pr-speedwrap{position:absolute;left:29%;right:29%;bottom:6px;width:auto;max-width:none;margin:0;} .a3-low:has(.pr-pedals) .a3-tip{position:absolute;bottom:34px;}
+.a3-low:has(.qd-score){align-items:flex-start;left:16px;} .a3-low:has(.qd-score) .a3-tip{align-self:center;position:absolute;bottom:2px;left:0;right:0;} .a3-low .qd-score{font-size:1.2rem;}
+}
+.a3-tally{padding:2px 9px 1px 7px;border-radius:12px;background:rgba(14,20,20,.5);width:max-content;}
+@media (orientation:portrait) and (max-height:720px){.a3-low :is(.tap-pad,.lr-half,.pr-pedal){min-height:68px;} .a3-low .ps-bar{height:42px;margin:6px 0;} .a3-low{gap:4px;}}

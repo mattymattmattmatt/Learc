@@ -51,6 +51,8 @@ export const rig = (o, make) => async (area, ctx) => {
   const d = ctx.difficulty, val = v => typeof v === 'function' ? v(d, ctx) : v, N = val(o.hp) || 0, hearts = val(o.hearts) || 0;
   const A = await openArena(area, { set: val(o.set), hero: ctx.hero, foe: ctx.foe, foeSize: val(o.foe) || 3.6, heroSize: o.hero || 1.7, more: true }); if (!A) return null;
   const { hero, foe } = A, H = hud(A, ctx, { hearts, bar: N, time: o.time, tally: o.tally, low: val(o.low) }); let finish, C = null, game = null, off = () => {}, view = {}, fits = [], boxes = {}, w0 = 0, h0 = 0, refit = 0;
+  /* a tall panel of buttons would hide the hero: look lower, so the court rides up above it */
+  let base = {}; const clear = v => { const over = A.wide ? 0 : clamp(H.low.offsetHeight / A.H - .15, 0, .2); return over ? { ...v, ly: (v.ly || 0) - over * 9 } : v; };
   const G = { A, H, ctx, d, hero, foe, hp: hearts, left: N, state: 'count', over: false, live: false, HZ: Math.min(1.9, A.zMax() - .5),
     tween: (t, fn) => new Promise(r => A.tween(t, p => { if (!G.over) fn(p); }).then(() => { if (!G.over) r(); })), pass: t => G.tween(t, () => {}),
     after: (t, fn) => A.after(t, () => { if (!G.over) fn(); }),
@@ -61,7 +63,7 @@ export const rig = (o, make) => async (area, ctx) => {
     /* carry a body through the air to x, z */
     leap(a, x, z, t = .3, up = 1, y1 = 0) { const x0 = a.x, y0 = a.y, z0 = a.z, was = a.lock; a.lock = true; return A.tween(t, p => { a.x = x0 + (x - x0) * p; a.z = z0 + (z - z0) * p; a.y = y0 + (y1 - y0) * p + Math.sin(Math.PI * p) * up; if (p === 1) { Object.assign(a, { tx: x, tz: z, vx: 0, vz: 0, lock: was }); a.thump(-4); } }); },
     /* the camera: open on one view, settle on another */
-    view(to, from) { view = to; if (from) A.jump({ x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, zoom: 1, ...from }); A.cam(to, 1.6); },
+    view(to, from) { base = to; view = clear(to); to = view; if (from) A.jump({ x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, zoom: 1, ...from }); A.cam(to, 1.6); },
     floor(z0 = -5.6, z1 = G.HZ + .55, more = .5) {
       const F = { k: 1 / 60, h: 0, fit() { F.X = A.bounds(z1 - .5) + more; F.W = F.X * 2 / F.k; F.H = (z1 - z0) / F.k; }, at: (x, y, h = 0) => ({ x: x * F.k - F.X, y: h, z: z0 + y * F.k }), px: e => { const g = A.toGround(e.clientX, e.clientY); return { x: (g.x + F.X) / F.k, y: (g.z - z0) / F.k }; } }; F.fit(); fits.push(F); return F;
     },
@@ -99,7 +101,7 @@ export const rig = (o, make) => async (area, ctx) => {
   const on = f => f && ((...a) => { if (G.live && !G.over) f(...a); }); C = controls(A, { down: on(inp.down), move: on(inp.move), up: on(inp.up), keys: on(inp.keys), multi: inp.multi }); G.axis = () => C.axis;
   A.onUpdate((dt, raw) => {
     // turned, or resized: lay the boards out again
-    if (A.W !== w0 || A.H !== h0) { if (w0) refit = .05; w0 = A.W; h0 = A.H; } if (refit > 0) { refit -= raw; if (refit <= 0) { G.HZ = Math.min(1.9, A.zMax() - .5); fits.forEach(f => f.fit()); game.resize && game.resize(); } }
+    if (A.W !== w0 || A.H !== h0) { if (w0) refit = .05; w0 = A.W; h0 = A.H; } if (refit > 0) { refit -= raw; if (refit <= 0) { G.HZ = Math.min(1.9, A.zMax() - .5); if (!G.over) { view = clear(base); A.cam(view, 3); } fits.forEach(f => f.fit()); game.resize && game.resize(); } }
     A.motes(dt); if (foe.rimK) foe.rim(VIOLET, .5 + .3 * Math.sin(A.time * 2.4)); if (inp.key && G.live && !G.over) inp.key(dt); game.tick && game.tick(dt, G.live && !G.over);
   });
   try { window.__duel = { id: o.id, A, G, H, get s() { return { hp: G.hp, left: G.left, state: G.state, hero, foe, ...(game.s ? game.s() : {}) }; } }; } catch {}

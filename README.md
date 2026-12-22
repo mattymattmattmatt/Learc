@@ -51,39 +51,40 @@ to the creature that uses it.
 
 ## The microgames
 
-All are live 3D duels in one of four arenas (jungle temple, sunken temple, sky temple, throne room). Where 3D is
-not available, each falls back to its earlier flat version in `minigames/flat/`.
+All are played live in one of four 3D arenas (jungle temple, sunken temple, sky temple, throne room), with the
+same rules, timings and star goals as the original flat versions in `minigames/flat/`. Those flat versions still run
+where 3D is not available. When you change a rule, change it in both files.
 
 | Game | Against | How it plays |
 |------|---------|--------------|
-| ⚡ **Blur Duel** | Fygar | watch the three shadows; tap the one that flashes gold |
-| 🪢 **Vine Yank** | Chunky | tap to haul on the vine, HOLD to dig in when he heaves |
-| 🔋 **Sky Cannon** | Skyjumper | hold and drag to aim, let go on the gold; shoot her out of her dive |
-| 🧺 **Egg Storm** | Cliggy | run under the eggs, keep clear of the bombs, throw the lot back |
-| 🪵 **Log Roll** | Waterwolf | hold left or right to keep your feet, then tap to dunk him |
-| 🥌 **Frostbite Curling** | Fixie | drag back, let go, bend the stone round the guards |
-| 🎯 **Iron Jaw** | Chomper | sidestep or jump the bites, then hold and let go on the gold |
-| 🔥 **Ember Dance** | Fertle | run the court; near misses fill your spirit, then leap in |
-| 🔥 **Boiling Point** | Peeta Heater | hop from stone to stone before they blow; fetch the cold pearl |
-| 🎣 **Hook, Line and Snapper** | Snapper | hold to reel, slide against his run, ease off when he thrashes |
-| 🏓 **Fin Smash** | Swack | knock the pearl back through his armour; tap to smash |
-| 🧠 **Storm Stones** | Zappo | repeat the walk of the lightning |
-| 🎸 **Tide Drums** | Yelp | tap the gongs in time and play the tune |
-| 🛑 **Don’t Blink** | Sixter | hold to creep up on him, let go before he turns |
-| 🌀 **Coil Breaker** | Chocker | tap as the spark crosses each jewel |
-| 🐍 **Venom Trail** | Gus | never stop running; steer clear of your own trail and his stare |
-| 🌟 **Rainbow Riposte** | Bo | swipe the way the arrows point; violet ones lie |
-| 🪃 **Untouchable** | Roger Dodger | make him spend his dodges, then hit him |
-| 🔊 **Crystal Rain** | Yellogen | burst the falling crystals and chain them |
-| 🪁 **Windrider** | Whipper | fly through the golden gates against the gale |
-| ☄️ **Dive Bomb** | Diver | lure his dives on to the standing stones |
-| 💥 **Sting Storm** | Stinger | tap each sting as its ring closes; leave the bombs |
-| 🎯 **Clay Storm** | Flick | shoot the discs, mind your six shots, snap his stick |
-| ✍️ **Break the Trance** | Creeper | draw each rune through its lights before his gaze takes hold |
-| 🚲 **Tantrum Trike** | Minyar (henchman) | pedal left, right, left, right; swipe up over his toys |
-| 🪢 **Rope-a-Demon** | Demonder (henchman) | jump the low orange rope, duck the high blue one, then strike |
-| 🪨 **Slab Squeeze** | Clubbo (henchman) | find the gap in each wall; tap when he is dizzy |
-| 👑 **The Obedience Crown** | Evil King Glob | survive his waves of stolen powers, strike when he reels |
+| ⚡ **Quick Draw** | Fygar | wait for “STRIKE!”, then tap first |
+| 🪢 **Tug of War** | Chunky | tap as fast as you can to keep the vine on your side |
+| 🔋 **Charge Shot** | Skyjumper | hold to charge, release inside the golden band |
+| 🧺 **Star Catch** | Cliggy | drag to catch the falling eggs, avoid the bombs |
+| 🪵 **Log Roll** | Waterwolf | tap left and right to stay on the log |
+| 🥌 **Ice Curling** | Fixie | drag back and let go to stop on the bullseye |
+| 🎯 **Power Strike** | Chomper | stop the slider in the green zone |
+| 🌀 **Dodge!** | Fertle | drag to dodge until the time runs out |
+| 🔥 **Hot Floor** | Peeta Heater | hop to a cool tile before yours bursts into flame |
+| 🎣 **Reel It In** | Snapper | hold to reel up, let go to sink; keep the fish in the grip |
+| 🏓 **Fin Smash** | Swack | bounce the ball off your paddle and smash every brick |
+| 🧠 **Memory Echo** | Zappo | watch the runes, then repeat them in order |
+| 🎸 **Rhythm Rush** | Yelp | tap each lane as its note lands and play the tune |
+| 🛑 **Freeze!** | Sixter | hold to creep forward, let go before the eye opens |
+| 🌀 **Break Free** | Chocker | tap as the sweep meets each glowing link |
+| 🐍 **Venom Trail** | Gus | steer to the orbs without crossing your own trail |
+| 👆 **Swipe Strike** | Bo | swipe the way each arrow points |
+| 🪃 **Slingshot** | Roger Dodger | bait out his dodges, then hit him |
+| 🔊 **Sonic Screech** | Yellogen | burst the falling crystals before they land |
+| 🪁 **Windrider** | Whipper | tap to flap through the gaps |
+| ☄️ **Dive Dodge** | Diver | get out of the red zones before he lands |
+| 💥 **Target Blitz** | Stinger | tap the glowing orbs, avoid the bombs |
+| 🎯 **Sharpshooter** | Flick | shoot the flying targets and reload when empty |
+| ✍️ **Break the Trance** | Creeper | drag through the glowing dots in order |
+| 🚲 **Tantrum Trike Race** | Minyar (henchman) | hammer the pedals left, right, left, right |
+| 🪢 **Rope-a-Demon** | Demonder (henchman) | jump the rope as it gets faster |
+| 🪨 **Slab Squeeze** | Clubbo (henchman) | line up with the gap in each falling slab |
+| 👑 **Boss Duel** | Evil King Glob | survive his stolen powers, then tap him when he reels |
 
 ## Score, stars & leaderboard
 
