@@ -1,13 +1,13 @@
 /* main.js — Battle of the Realm: screen flow & glue */
 import {
-  byId, el, petImg, SPRITE, playMusic, sfx, buzz, countdown,
-  S, confetti, isMuted, toggleMute, shuffle, sparkle, petAnim, animTag,
+  byId, el, playMusic, sfx, buzz, countdown,
+  S, confetti, isMuted, toggleMute, shuffle, sparkle,
   narrate, stopNarration
 } from './util.js';
 import {
   loadPets, getPet, allPets, flavor, REGIONS, BATTLES,
   BOSSES, GLOB, getBoss, isVillain, bossIntroLines, bossDefeatLines,
-  INTRO, GLOB_INTRO, GLOB_DEFEAT, STORY_CAPTURED, STORY_WIN, star3Of
+  INTRO, GLOB_INTRO, GLOB_DEFEAT, star3Of
 } from './data.js';
 import {
   state, startAdventure, currentFoe, currentRegion, recordWin, recordLoss, recordRematch,
@@ -23,6 +23,9 @@ import {
 } from './meta.js';
 import { SPINS_BY_MODE, modelRoster, modelInfo, modelUrl } from './collection.js';
 import { openModelViewer } from './viewer.js';
+import { live, token, ic, installGlyphs } from './art.js';
+import { mountLive, act } from './stage3d.js';
+import { MAP_SPOTS } from './mapdata.js';
 
 const APP = byId('app');
 /* Every screen change funnels through here, so the transition sweep lives here
@@ -31,7 +34,20 @@ const APP = byId('app');
    It also cuts any narration still speaking. Demonder's designed taunt runs
    thirteen seconds; without this it carries on over the fight that follows. */
 let sceneN = 0;
-const show = html => { APP.innerHTML = html; sceneN++; stopNarration(); S.whoosh(); };
+const show = html => { APP.innerHTML = html; sceneN++; stopNarration(); S.whoosh(); mountLive(APP); };
+
+/* ── shared pieces of screen furniture ─────────────────────────── */
+/* the painted backdrop: title · land · sea · sky · king · captured · win */
+const plate = (name, cls = '') => `<div class="plate p-${name} ${cls}"></div>`;
+/* the bar across the top of a list screen */
+const topbar = (title, extra = '') => `<header class="topbar">
+    <button class="btn-link back" id="back" aria-label="Back"></button>
+    <h1 class="topbar-t">${title}</h1>${extra}</header>`;
+const starRow = n => `<span class="stars s${n}">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+const flames = n => `<span class="flames" aria-label="Difficulty ${n} of 5">${ic('fire').repeat(n)}${ic('fire', 'off').repeat(5 - n)}</span>`;
+const MODE_NAME = { story: 'Story', normal: 'Normal', hard: 'Hard' };
+const MODE_ICON = { story: 'feather', normal: 'swords', hard: 'fire' };
+const modeTag = m => `${ic(MODE_ICON[m] || 'swords')}<span>${MODE_NAME[m] || 'Normal'}</span>`;
 
 /* A line spoken after a beat — but only if we're still on the screen that asked
    for it, so tapping straight through doesn't start a voice on the next one. */
@@ -47,7 +63,43 @@ function playBattleMusic(entry) {
 }
 
 /* the "how to earn 3 stars" line shown on every battle intro card */
-const star3Line = gameId => `<div class="bi-star3"><span class="bi-s3stars">★★★</span> <b>3-star:</b> ${star3Of(gameId)}</div>`;
+const star3Line = gameId => `<div class="bi-star3"><span class="bi-s3stars">★★★</span><span>${star3Of(gameId)}</span></div>`;
+
+/* the fight card shared by every duel: who, with what, and how to win */
+const gameCard = (game, howto, proj, attack) => `
+        <div class="bi-game"><span class="bi-icon">${game.icon}</span>
+          <div class="bi-gtxt"><b>${game.name}</b><small>${howto}</small></div></div>
+        ${attack && attack !== game.name ? `<div class="bi-attack">${proj || '⭐'}<span>${attack}</span></div>` : ''}`;
+/* …and the screen it sits on */
+const duelScreen = ({ scene, id, name, epithet, cls = '', style = '', over = '', taunt = '', card, buttons }) => `
+    <div class="screen duel battle-intro ${cls} theme-${scene}" ${style ? `style="${style}"` : ''}>
+      ${plate(scene)}
+      <div class="duel-foe">${live('bi-foe', id, name, 'data-enter="arrive"')}</div>
+      <div class="duel-side">
+        <div class="bi-head">
+          ${over ? `<div class="bi-vs">${over}</div>` : ''}
+          <h2 class="bi-name">${name}</h2>
+          <div class="bi-epithet">${epithet}</div>
+        </div>
+        <div class="bi-card panel">
+          ${taunt ? `<p class="bi-taunt">“${taunt}”</p>` : ''}
+          ${card}
+        </div>
+        <div class="bi-actions">${buttons}</div>
+      </div>
+    </div>`;
+/* the outcome of a duel */
+const resultScreen = ({ scene, id, cls, title, enter, stars = false, line, sub = '', buttons }) => `
+    <div class="screen result ${cls} theme-${scene}">
+      ${plate(scene)}
+      <div class="res-foe-w">${live(`res-foe ${cls.includes('lose') ? 'dim' : ''}`, id, '', `data-enter="${enter}"`)}</div>
+      <div class="result-card">
+        <h2 class="res-title">${title}</h2>
+        ${stars ? `<div class="res-stars" id="stars">${'<span class="star-slot">☆</span>'.repeat(3)}</div>` : ''}
+        <div class="res-box panel"><p class="res-line">${line}</p>${sub}</div>
+        <div class="bi-actions">${buttons}</div>
+      </div>
+    </div>`;
 
 boot();
 async function boot() {
@@ -57,7 +109,7 @@ async function boot() {
     screenTitle();
   } catch (err) {
     // never leave the player staring at a blank screen
-    show(`<div class="screen"><div class="menu-card">
+    show(`<div class="screen"><div class="menu-card panel">
       <h2 class="res-title" style="color:var(--bad)">Couldn't start the game</h2>
       <p class="res-line">${err && err.message ? err.message : err}</p>
       <button class="btn btn-go" onclick="location.reload()">Try again</button>
@@ -68,6 +120,7 @@ async function boot() {
 
 /* persistent UI: mute toggle + click sounds */
 function installChrome() {
+  installGlyphs();
   const m = el('button', 'mute-btn', isMuted() ? '🔇' : '🔊');
   m.setAttribute('aria-label', 'Toggle sound');
   m.addEventListener('pointerdown', e => { e.preventDefault(); const muted = toggleMute(); m.textContent = muted ? '🔇' : '🔊'; if (!muted) S.toggle(); });
@@ -87,34 +140,32 @@ function screenTitle() {
   playMusic('title.mp3', 0.26);
   const cont = hasSave();
   const mode = getMode();
+  const spins = spinsLeft();
+  const cast = shuffle(allPets().map(p => p.id)).slice(0, 3);
   show(`
-    <div class="screen menu">
-      <div class="bg-drift" id="drift"></div>
-      <div class="menu-card">
-        <h1 class="title">Battle of<br>the Realm</h1>
-        <p class="subtitle">A heart-and-courage adventure</p>
-        <button class="btn btn-go" id="new">⚔ New Adventure</button>
-        ${cont ? '<button class="btn btn-2" id="cont">▸ Continue</button>' : ''}
-        <button class="btn btn-2" id="gauntlet">🔥 Endless Gauntlet</button>
-        <div class="btn-row">
-          <button class="btn btn-2" id="board">🏆 Scores</button>
-          <button class="btn btn-2" id="dex">📖 Critterdex</button>
+    <div class="screen home theme-land">
+      ${plate('title')}
+      <h1 class="logo"><img src="assets/art/ui/logo.webp" alt="Battle of the Realm" draggable="false"></h1>
+      <div class="home-cast" id="drift">${live('cast', cast.join(','), 'Champions of Liitokala', 'data-enter="arrive"')}</div>
+      <nav class="home-menu">
+        ${cont ? '<button class="btn btn-go btn-xl" id="cont">Continue</button>' : ''}
+        <button class="btn ${cont ? 'btn-2' : 'btn-go btn-xl'}" id="new">New Adventure</button>
+        <div class="dock">
+          <button class="btn dock-b" id="gauntlet">${ic('fire')}<span>Gauntlet</span></button>
+          <button class="btn dock-b btn-collect" id="collect">${ic('chest')}<span>Collection</span>${spins > 0 ? `<b class="spin-pill" aria-label="${spins} spins">${spins}</b>` : ''}</button>
+          <button class="btn dock-b" id="dex">${ic('book')}<span>Critterdex</span></button>
+          <button class="btn dock-b" id="board">${ic('trophy')}<span>Scores</span></button>
         </div>
-        <button class="btn btn-2 btn-collect" id="collect">🎁 Collection${spinsLeft() > 0 ? `<span class="spin-pill">${spinsLeft()} spin${spinsLeft() === 1 ? '' : 's'}!</span>` : ''}</button>
         <div class="mode-pick">
-          <span class="mode-label">Difficulty</span>
-          <div class="seg">
-            <button class="seg-btn ${mode === 'story' ? 'on' : ''}" data-mode="story">😊 Story</button>
-            <button class="seg-btn ${mode === 'normal' ? 'on' : ''}" data-mode="normal">⚔️ Normal</button>
-            <button class="seg-btn ${mode === 'hard' ? 'on' : ''}" data-mode="hard">🔥 Hard</button>
+          <div class="seg" role="group" aria-label="Difficulty">
+            ${['story', 'normal', 'hard'].map(m => `<button class="seg-btn ${mode === m ? 'on' : ''}" data-mode="${m}">${modeTag(m)}</button>`).join('')}
           </div>
           <span class="mode-hint" id="modeHint">${MODE_HINTS[mode]}</span>
         </div>
-        <p class="foot">Break Evil King Glob's spell and free the realm.</p>
-        <button class="btn-link foot-credits" id="credits">✨ made with love — credits</button>
-      </div>
+        <button class="btn-link foot-credits" id="credits">Made with love by Leila &amp; Archie</button>
+      </nav>
     </div>`);
-  drift(byId('drift'));
+  castVoices(byId('drift'), cast);
   byId('new').onclick = () => screenIntro();
   if (cont) byId('cont').onclick = () => { if (loadSave()) routeFromSave(); };
   byId('gauntlet').onclick = () => screenGauntletSelect();
@@ -126,6 +177,15 @@ function screenTitle() {
     const m = b.dataset.mode; setMode(m); S.ui();
     APP.querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('on', x === b));
     byId('modeHint').textContent = MODE_HINTS[m];
+  });
+}
+/* tap a champion in the courtyard to hear its roar (a little secret for the designers) */
+function castVoices(box, ids) {
+  box.addEventListener('pointerdown', e => {
+    const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+    const p = getPet(ids[x < .36 ? 1 : x > .64 ? 2 : 0] || ids[0]); if (!p) return;
+    sfx(p.sfx, 0.7); buzz(12);
+    sparkle(box, e.clientX - r.left, e.clientY - r.top, 6);
   });
 }
 const MODE_HINTS = {
@@ -141,9 +201,9 @@ function routeFromSave() {
 function drift(box) {
   if (!box) return;
   const ps = allPets().sort(() => Math.random() - 0.5).slice(0, 6);
-  box.innerHTML = ps.map(p => {
-    const left = 5 + Math.random() * 85, dur = 7 + Math.random() * 5, del = -Math.random() * 7, size = 52 + Math.random() * 40;
-    return `<img src="${SPRITE(p.sprite)}" data-id="${p.id}" class="drifter" style="left:${left}%;width:${size}px;animation-duration:${dur}s;animation-delay:${del}s">`;
+  box.innerHTML = ps.map((p, i) => {
+    const left = 2 + i * 15 + Math.random() * 8, dur = 13 + Math.random() * 7, del = -Math.random() * 14, size = 76 + Math.random() * 48;
+    return `<img src="${token(p.sprite)}" data-id="${p.id}" class="drifter" alt="" style="left:${left}%;width:${size}px;animation-duration:${dur}s;animation-delay:${del}s">`;
   }).join('');
   // tap a passing creature to hear its roar (a little secret for the designer)
   box.querySelectorAll('.drifter').forEach(img => img.addEventListener('pointerdown', e => {
@@ -159,27 +219,27 @@ function drift(box) {
 function screenIntro() {
   playMusic('captured.mp3', 0.26);   // the adventure — and its music — begin here
   // the captured-realm splash appears once Glob throws his net (beats 3+)
-  dialogue({ image: STORY_CAPTURED, imageFrom: 2, name: 'The Tale of Liitokala', lines: INTRO, cls: 'intro', voice: 'intro', onDone: screenSelect });
+  dialogue({ scene: 'title', scene2: 'captured', from: 2, name: 'The Tale of Liitokala', lines: INTRO, cls: 'intro', voice: 'intro', onDone: screenSelect });
 }
 
 /* ════════ CREDITS ════════ */
 function screenCredits() {
   show(`
-    <div class="screen menu credits">
+    <div class="screen credits theme-sky">
+      ${plate('sky')}
       <div class="bg-drift" id="cdrift"></div>
-      <div class="menu-card credits-card">
-        <div class="cr-spark">✨</div>
-        <h1 class="title small">The Makers<br>of the Realm</h1>
+      <div class="menu-card credits-card panel">
+        <h1 class="title small">The Makers of the Realm</h1>
+        <img class="cr-photo" src="assets/img/Extra_Images/Makers.png" alt="The family dreaming up the champions in Bali">
         <p class="cr-role">creature designers</p>
-        <h2 class="cr-names"><span class="cr-name">Leila</span> &amp; <span class="cr-name">Archie</span></h2>
+        <h2 class="cr-names">Leila &amp; Archie</h2>
         <p class="cr-role">with trusty sidekick</p>
         <h3 class="cr-uncle">Uncle Matty</h3>
-        <img class="cr-photo" src="assets/img/Extra_Images/Makers.png" alt="The family dreaming up the champions in Bali">
         <p class="cr-story">All 24 champions of Liitokala were dreamed up together on a
-          family adventure in <b>Bali</b> 🌴<br><span class="cr-when">mid 2025</span></p>
-        <p class="cr-hint">psst — tap the creatures floating by 👀</p>
-        <button class="btn btn-go" id="back">◂ Back</button>
+          family adventure in <b>Bali</b>, mid 2025.</p>
+        <p class="cr-hint">Psst: tap the creatures floating by.</p>
       </div>
+      <div class="bi-actions"><button class="btn btn-go" id="back">Back</button></div>
     </div>`);
   drift(byId('cdrift'));
   confetti(document.querySelector('.screen'), 24);
@@ -187,44 +247,51 @@ function screenCredits() {
 }
 
 /* ════════ HERO SELECT ════════ */
-let chosen = null;
-function screenSelect() {
-  chosen = null;
-  show(`
-    <div class="screen select">
-      <h2 class="screen-title">Choose your Hero</h2>
-      <div class="sel-grid" id="grid">
+/* the roster, and the champion you are looking at — shared by the adventure
+   and the Gauntlet. `onPick(id)` fires on every tap. */
+const rosterGrid = () => `<div class="sel-grid" id="grid">
         ${allPets().map(p => `
-          <button class="sel-cell" data-id="${p.id}">
-            <img src="${SPRITE(p.sprite)}" alt="${p.name}">
+          <button class="sel-cell h-${p.habitat}" data-id="${p.id}" aria-label="${p.name}">
+            <img src="${token(p.sprite)}" alt="" draggable="false">
             <span class="sel-name">${p.name}</span>
           </button>`).join('')}
-      </div>
-      <div class="sel-bar" id="bar">
-        <div class="sel-preview">
-          <div class="sel-anim" id="selanim"></div>
-          <div class="sel-info" id="info">Tap a creature to meet them — watch them move!</div>
-        </div>
-        <button class="btn btn-go" id="begin" disabled>Begin Adventure ⚔</button>
-        <button class="btn-link" id="selback">◂ Title</button>
-      </div>
-    </div>`);
-  byId('selback').onclick = () => screenTitle();
-  const grid = byId('grid'), info = byId('info'), begin = byId('begin'), selanim = byId('selanim');
+      </div>`;
+function wireRoster(onPick) {
+  const grid = byId('grid'), info = byId('info'), begin = byId('begin'), stage = byId('selanim');
+  const scr = APP.querySelector('.screen'), bg = scr.querySelector('.plate');
   grid.querySelectorAll('.sel-cell').forEach(c => {
     c.onclick = () => {
       S.select();
       grid.querySelectorAll('.sel-cell').forEach(x => x.classList.remove('on'));
       c.classList.add('on');
-      chosen = c.dataset.id;
-      const p = getPet(chosen);
-      selanim.innerHTML = animTag('sel-anim-vid', petAnim(p), SPRITE(p.sprite), p.name);
-      info.innerHTML = `<b>${p.name}</b> <i>${flavor(p.id).epithet}</i><br><small>${p.power}</small>`;
+      const p = getPet(c.dataset.id); onPick(p.id);
+      scr.className = scr.className.replace(/theme-\w+/, 'theme-' + p.habitat);
+      bg.className = `plate p-${p.habitat}`;
+      stage.innerHTML = live('sel-live', p.id, p.name, 'data-enter="arrive"');
+      info.innerHTML = `<h2 class="sel-h">${p.name}</h2><div class="sel-e">${flavor(p.id).epithet}</div><p class="sel-p">${p.power}</p>`;
       begin.disabled = false;
-      sfx(p.sfx, 0.6);
+      sfx(p.sfx, 0.6); mountLive(stage);
     };
   });
-  begin.onclick = () => {
+}
+let chosen = null;
+function screenSelect() {
+  chosen = null;
+  const cast = shuffle(allPets().map(p => p.id)).slice(0, 3);
+  show(`
+    <div class="screen select theme-land">
+      ${plate('title')}
+      <header class="topbar"><button class="btn-link back" id="selback" aria-label="Title"></button><h1 class="topbar-t">Choose your Hero</h1></header>
+      <div class="sel-stage" id="selanim">${live('sel-live', cast.join(','), '')}</div>
+      <div class="sel-side">
+        <div class="sel-info" id="info"><p class="sel-p">Tap a creature to meet them.</p></div>
+        ${rosterGrid()}
+        <div class="bi-actions" id="bar"><button class="btn btn-go" id="begin" disabled>Begin Adventure</button></div>
+      </div>
+    </div>`);
+  byId('selback').onclick = () => screenTitle();
+  wireRoster(id => { chosen = id; });
+  byId('begin').onclick = () => {
     if (!chosen) return;
     startAdventure(chosen);
     screenRegionIntro(0);
@@ -238,11 +305,12 @@ function screenRegionIntro(ri) {
   narrateSoon(`region_${r.key}`, 500);
   show(`
     <div class="screen region-intro theme-${r.theme}">
+      ${plate(r.theme, 'drift-in')}
       <div class="ri-card">
-        <div class="ri-num">Region ${ri + 1} / 3</div>
+        <div class="ri-num">Region ${ri + 1} of 3</div>
         <h1 class="ri-name">${r.name}</h1>
         <p class="ri-blurb">${r.blurb}</p>
-        <button class="btn btn-go" id="go">Enter ▸</button>
+        <button class="btn btn-go" id="go">Enter</button>
       </div>
     </div>`);
   byId('go').onclick = () => screenMap();
@@ -255,12 +323,7 @@ function entryName(e) {
   if (e.kind === 'boss') return getBoss(e.id).name;
   return getPet(e.id).name;
 }
-function entryImg(e) {
-  if (!e) return '';
-  if (e.kind === 'glob') return SPRITE(GLOB.img);
-  if (e.kind === 'boss') return SPRITE(getBoss(e.id).img);
-  return SPRITE(getPet(e.id).sprite);
-}
+
 
 /* ════════ MAP ════════ */
 /* viewRi: pass a CLEARED region index to revisit it for friendly rematches;
@@ -274,69 +337,71 @@ function screenMap(viewRi = null) {
   playMusic(glob && !viewing ? 'glob.mp3' : REGION_MUSIC[r.theme], 0.24);
   const bossNext = !viewing && !glob && isBossNext();
 
-  const modeBadge = { story: '😊 Story', normal: '⚔️ Normal', hard: '🔥 Hard' }[state.mode] || '⚔️ Normal';
-  const J = [['🌳', 'Land'], ['🌊', 'Sea'], ['⛰️', 'Sky'], ['👑', 'Glob']];
+  const J = [['tree', 'Land'], ['wave', 'Sea'], ['mountain', 'Sky'], ['crown', 'Glob']];
   const journey = J.map((j, i) => {
     const st = i < state.region ? 'done' : i === state.region ? 'cur' : 'todo';
     const link = canView(i) || i === state.region;
     const here = viewing ? viewRi === i : i === state.region;
-    return `<div class="jstep ${st} ${link ? 'link' : ''} ${here ? 'view' : ''}" data-ri="${i}">
-      <span class="jicon">${st === 'done' ? '✓' : j[0]}</span><span class="jlbl">${j[1]}</span></div>`;
+    return `<button class="jstep ${st} ${link ? 'link' : ''} ${here ? 'view' : ''}" data-ri="${i}" aria-label="${j[1]}">
+      <span class="jicon">${ic(j[0])}</span><span class="jlbl">${j[1]}</span>${st === 'done' ? `<span class="jtick">${ic('check')}</span>` : ''}</button>`;
   }).join('<span class="jline"></span>');
 
   let nodes = '';
   if (r) {
-    nodes = r.foes.map((f, i) => {
+    // the board has eight podiums, then the henchman's gate. The hero's own
+    // region has only seven foes, so the hero takes the first podium there.
+    const spots = MAP_SPOTS[r.theme], skip = Math.max(0, 8 - r.foes.length);
+    const at = i => { const p = spots.p[i], l = spots.l[i];
+      return `--px:${p.x}%;--py:${p.y}%;--pr:${p.r}%;--lx:${l.x}%;--ly:${l.y}%;--lr:${l.r}%;z-index:${Math.round(p.y)}`; };
+    if (skip) nodes += `<div class="node home" style="${at(0)}"><img src="${token(hero.sprite)}" alt="${hero.name}"></div>`;
+    nodes += r.foes.map((f, i) => {
       const done = viewing || i < state.idx, cur = !viewing && i === state.idx;
       const st = state.stars[f.id] || 0;
-      return `<div class="node ${done ? 'done link' : cur ? 'cur link' : 'todo'}" data-i="${i}">
-        <img src="${SPRITE(getPet(f.id).sprite)}" alt="">
-        ${done ? '<span class="node-redo">🤝</span>' : ''}
-        <span class="node-stars">${done ? '★'.repeat(st) + '☆'.repeat(3 - st) : cur ? 'NEXT' : ''}</span>
-      </div>`;
+      return `<button class="node ${done ? 'done link' : cur ? 'cur link' : 'todo'}" data-i="${i}" style="${at(i + skip)}" ${done || cur ? `aria-label="${getPet(f.id).name}"` : 'disabled aria-label="Not reached yet"'}>
+        <img src="${token(getPet(f.id).sprite)}" alt="" draggable="false">
+        <span class="node-stars">${done ? starRow(st) : cur ? '<b>Next</b>' : ''}</span>
+      </button>`;
     }).join('');
     // the henchman who guards this region (a boss gate at the end of the path)
     const bm = getBoss(r.boss.id);
     const bdone = viewing;               // once cleared you've beaten the henchman
     const bcur = bossNext;
-    nodes += `<div class="node node-boss ${bdone ? 'done' : bcur ? 'cur boss-cur' : 'todo'}" data-boss="1">
-      <img src="${SPRITE(bm.img)}" alt="${bm.name}">
-      <span class="node-stars">${bdone ? '✓' : bcur ? 'BOSS' : '🔒'}</span></div>`;
+    nodes += `<button class="node node-boss ${bdone ? 'done' : bcur ? 'cur boss-cur' : 'todo'}" data-boss="1" style="${at(8)}" aria-label="${bm.name}">
+      <img src="${token(bm.id || r.boss.id)}" alt="" draggable="false">
+      <span class="node-stars">${bdone ? ic('check') : bcur ? '<b>Boss</b>' : ic('lock')}</span></button>`;
   }
 
+  const boss = r && getBoss(r.boss.id);
   const blurb = viewing
-    ? '🤝 Friendly rematches — tap a freed champion to duel again and improve your ★. No risk!'
+    ? 'Tap a freed champion for a friendly rematch and a better star rating.'
     : glob
-      ? 'Every champion is awake and Glob\'s henchmen are beaten. Only the King remains.'
+      ? 'Every champion is awake and Glob’s henchmen are beaten. Only the King remains.'
       : bossNext
-        ? `All ${r.name} champions are free! ${getBoss(r.boss.id).name} the ${getBoss(r.boss.id).epithet} blocks the way.`
-        : `${clearedCount()} / ${championCount()} freed · ★ ${totalStars()} / ${maxStars()}${state.idx > 0 || state.region > 0 ? ' · 🤝 tap freed champions to rematch' : ''}`;
+        ? `All ${r.name} champions are free! ${boss.name} ${boss.epithet} blocks the way.`
+        : `${state.idx > 0 || state.region > 0 ? 'Tap a freed champion to rematch.' : 'Free every champion to reach the gate.'}`;
 
   show(`
-    <div class="screen map theme-${glob && !viewing ? 'king' : r.theme}">
-      <div class="map-top">
-        <div class="hero-chip"><img src="${SPRITE(hero.sprite)}"><span>${hero.name}</span></div>
-        <div class="lives"><span class="mode-badge">${modeBadge}</span></div>
-      </div>
+    <div class="screen map ${glob && !viewing ? 'throne' : ''} theme-${glob && !viewing ? 'king' : r.theme}">
+      ${glob && !viewing ? plate('king') : `<div class="board b-${r.theme}">${nodes}</div>`}
+      <header class="map-top">
+        <div class="hero-chip"><span class="token"><img src="${token(hero.sprite)}" alt=""></span>
+          <span class="hc-txt"><b>${hero.name}</b><small class="mode-badge">${modeTag(state.mode)}</small></span></div>
+        <div class="tally"><span>${ic('star')}<b>${totalStars()}</b><i>/${maxStars()}</i></span><span>${ic('heart')}<b>${clearedCount()}</b><i>/${championCount()}</i></span></div>
+      </header>
       <div class="journey">${journey}</div>
-      <div class="map-body">
-        <h2 class="region-name">${glob && !viewing ? '👑 Glob’s Throne' : r.name}</h2>
-        ${glob && !viewing
-          ? `<p class="map-blurb">All champions are awake. Only Evil King Glob remains. This is the final battle!</p>
-             ${animTag('king-throne', petAnim(GLOB), SPRITE(GLOB.img), GLOB.name)}`
-          : `<div class="path">${nodes}</div>
-             <p class="map-blurb">${blurb}</p>`}
-      </div>
-      <div class="map-foot">
+      ${glob && !viewing ? live('king-throne', 'glob', GLOB.name) : ''}
+      <footer class="map-foot">
+        <h2 class="region-name">${glob && !viewing ? 'Glob’s Throne' : r.name}</h2>
+        <p class="map-blurb">${blurb}</p>
         ${viewing
-          ? `<button class="btn btn-2" id="ret">◂ Back to the quest</button>`
+          ? `<button class="btn btn-2" id="ret">Back to the quest</button>`
           : glob
-            ? `<button class="btn btn-king" id="fight">⚔ Challenge Glob</button>`
+            ? `<button class="btn btn-king" id="fight">Challenge Glob</button>`
             : bossNext
-              ? `<button class="btn btn-king" id="fight">💥 Face ${getBoss(r.boss.id).name}</button>`
-              : `<button class="btn btn-go" id="fight">⚔ Battle ${entryName(currentFoe())}</button>`}
+              ? `<button class="btn btn-king" id="fight">Face ${boss.name}</button>`
+              : `<button class="btn btn-go" id="fight">Battle ${entryName(currentFoe())}</button>`}
         <button class="btn-link" id="quit">Quit to title</button>
-      </div>
+      </footer>
     </div>`);
   if (viewing) byId('ret').onclick = () => screenMap();
   else byId('fight').onclick = () => glob ? screenGlobIntro() : bossNext ? screenBossIntro() : screenBattleIntro();
@@ -367,23 +432,15 @@ function screenBattleIntro() {
   const foe = getPet(entry.id);
   const fl = flavor(foe.id);
   const game = getGame(entry.game);
-  show(`
-    <div class="screen battle-intro">
-      <div class="bi-card">
-        <div class="bi-vs">Spellbound champion of ${currentRegion().name}</div>
-        ${animTag('bi-foe', petAnim(foe), SPRITE(foe.sprite), foe.name)}
-        <h2 class="bi-name">${foe.name}</h2>
-        <div class="bi-epithet">${fl.epithet}</div>
-        <p class="bi-taunt">“${fl.taunt}”</p>
-        <div class="bi-attack">${entry.theme ? entry.theme.proj : ''} Attack: <b>${entry.theme ? entry.theme.act : game.name}</b></div>
-        <div class="bi-game"><span class="bi-icon">${game.icon}</span>
-          <div><b>${game.name}</b><br><small>${(entry.theme && entry.theme.howto) || game.howto}</small></div></div>
+  show(duelScreen({
+    scene: foe.habitat, id: foe.id, name: foe.name, epithet: fl.epithet, taunt: fl.taunt,
+    over: `Spellbound champion of ${currentRegion().name}`,
+    card: `${gameCard(game, (entry.theme && entry.theme.howto) || game.howto, entry.theme && entry.theme.proj, entry.theme && entry.theme.act)}
         ${star3Line(entry.game)}
-        <div class="bi-diff">Difficulty ${'🔥'.repeat(Math.min(5, Math.ceil(entry.difficulty / 2)))}</div>
-        <button class="btn btn-go" id="begin">Begin Battle ▸</button>
-        <button class="btn-link" id="back">◂ Back to map</button>
-      </div>
-    </div>`);
+        <div class="bi-diff"><span>Difficulty</span>${flames(Math.min(5, Math.ceil(entry.difficulty / 2)))}</div>`,
+    buttons: `<button class="btn btn-go" id="begin">Begin Battle</button>
+        <button class="btn-link" id="back">Back to map</button>`
+  }));
   byId('begin').onclick = () => runBattle(entry, foe);
   byId('back').onclick = () => screenMap();
 }
@@ -395,23 +452,15 @@ function screenRematchIntro(entry, ri) {
   const game = getGame(entry.game);
   const backRi = ri < Math.min(state.region, 3) ? ri : null;
   const best = state.stars[entry.id] | 0;
-  show(`
-    <div class="screen battle-intro">
-      <div class="bi-card">
-        <div class="bi-rematch">🤝 Friendly Rematch — no hearts at risk</div>
-        <img class="bi-foe" src="${SPRITE(foe.sprite)}" alt="${foe.name}">
-        <h2 class="bi-name">${foe.name}</h2>
-        <div class="bi-epithet">${fl.epithet}</div>
-        <p class="bi-taunt">“Again, friend? With joy — show me what you’ve learned!”</p>
-        <div class="bi-attack">${entry.theme ? entry.theme.proj : '⭐'} Attack: <b>${entry.theme ? entry.theme.act : game.name}</b></div>
-        <div class="bi-game"><span class="bi-icon">${game.icon}</span>
-          <div><b>${game.name}</b><br><small>${(entry.theme && entry.theme.howto) || game.howto}</small></div></div>
+  show(duelScreen({
+    scene: foe.habitat, id: foe.id, name: foe.name, epithet: fl.epithet, cls: 'rematch',
+    over: 'Friendly rematch', taunt: 'Again, friend? With joy — show me what you’ve learned!',
+    card: `${gameCard(game, (entry.theme && entry.theme.howto) || game.howto, entry.theme && entry.theme.proj, entry.theme && entry.theme.act)}
         ${star3Line(entry.game)}
-        <div class="bi-best">Your best: ${best ? '★'.repeat(best) + '☆'.repeat(3 - best) : '—'}</div>
-        <button class="btn btn-go" id="begin">Rematch ▸</button>
-        <button class="btn-link" id="back">◂ Back to map</button>
-      </div>
-    </div>`);
+        <div class="bi-best"><span>Your best</span>${starRow(best)}</div>`,
+    buttons: `<button class="btn btn-go" id="begin">Rematch</button>
+        <button class="btn-link" id="back">Back to map</button>`
+  }));
   byId('begin').onclick = () => runRematch(entry, backRi);
   byId('back').onclick = () => screenMap(backRi);
 }
@@ -426,36 +475,24 @@ function runRematch(entry, backRi) {
       recordBestStars(entry.id, stars);
       if (stars >= 3) award('flawless');
       buzz(40);
-      show(`
-        <div class="screen result win">
-          <div class="result-card">
-            <div class="res-burst">🤝</div>
-            <h2 class="res-title">Rematch Won!</h2>
-            <img class="res-foe" src="${SPRITE(foe.sprite)}">
-            <div class="res-stars" id="stars">${'<span class="star-slot">☆</span>'.repeat(3)}</div>
-            <p class="res-line">${stars > prev
-              ? `New best — <b>${foe.name}</b>’s stars upgraded! ✨`
-              : 'A glorious duel! Your best record still stands.'}</p>
-            <button class="btn btn-go" id="next">Back to Map ▸</button>
-          </div>
-        </div>`);
+      show(resultScreen({
+        scene: foe.habitat, id: foe.id, cls: 'win', title: 'Rematch Won!', enter: 'cheer', stars: true,
+        line: stars > prev
+          ? `New best! <b>${foe.name}</b>’s star rating goes up.`
+          : 'A glorious duel! Your best record still stands.',
+        buttons: '<button class="btn btn-go" id="next">Back to Map</button>'
+      }));
       setTimeout(() => sfx(foe.sfx, 0.6), 50);
       S.win();
       confetti(document.querySelector('.screen'), 26);
       revealStars(stars);
     } else {
       buzz(30); S.bad();
-      show(`
-        <div class="screen result win">
-          <div class="result-card">
-            <div class="res-burst">💫</div>
-            <h2 class="res-title">Good Duel!</h2>
-            <img class="res-foe" src="${SPRITE(foe.sprite)}">
-            <p class="res-line"><b>${foe.name}</b> takes this one — but friendly duels never cost hearts.
-              Come back any time!</p>
-            <button class="btn btn-go" id="next">Back to Map ▸</button>
-          </div>
-        </div>`);
+      show(resultScreen({
+        scene: foe.habitat, id: foe.id, cls: 'win', title: 'Good Duel!', enter: 'cheer',
+        line: `<b>${foe.name}</b> takes this one, but friendly duels never cost hearts. Come back any time!`,
+        buttons: '<button class="btn btn-go" id="next">Back to Map</button>'
+      }));
     }
     byId('next').onclick = () => screenMap(backRi);
   }});
@@ -466,7 +503,7 @@ async function runBattle(entry, foeDisp, opts = {}) {
   const hero = getPet(opts.heroId || state.heroId);
   // battles take place IN their region — theme the backdrop to match the foe
   const scene = entry.kind === 'glob' ? 'king' : (foeDisp.habitat || foeDisp.region || '');
-  show(`<div class="screen battle${scene ? ' theme-' + scene : ''}"><div class="arena" id="arena"></div></div>`);
+  show(`<div class="screen battle g-${entry.game}${scene ? ' theme-' + scene : ''}"><div class="arena" id="arena"></div></div>`);
   const arena = byId('arena');
   playBattleMusic(entry);
   sfx(foeDisp.sfx, 0.7);
@@ -524,17 +561,10 @@ function onBattleWon(entry, res, foeDisp, opts = {}) {
   recordBestStars(entry.id, stars);
   award('first-win');
   if (stars >= 3) { award('flawless'); if (state.mode === 'hard') award('hard-flawless'); }
-  show(`
-    <div class="screen result win">
-      <div class="result-card">
-        <div class="res-burst">✨</div>
-        <h2 class="res-title">Spell Broken!</h2>
-        <img class="res-foe" src="${SPRITE(foeDisp.sprite)}">
-        <div class="res-stars" id="stars">${'<span class="star-slot">☆</span>'.repeat(3)}</div>
-        <p class="res-line">“${fl.freed}”</p>
-        <button class="btn btn-go" id="next">Continue ▸</button>
-      </div>
-    </div>`);
+  show(resultScreen({
+    scene: foeDisp.habitat, id: entry.id, cls: 'win', title: 'Spell Broken!', enter: 'cheer', stars: true,
+    line: `“${fl.freed}”`, buttons: '<button class="btn btn-go" id="next">Continue</button>'
+  }));
   sfx('spell_break.wav', 0.8);                       // the spell shatters…
   setTimeout(() => sfx(foeDisp.sfx, 0.6), 360);      // …then the freed champion's happy roar
   S.win();
@@ -556,7 +586,7 @@ function onBossWon(entry, res) {
   S.win(); buzz(50);
   setTimeout(() => sfx(`${entry.id}_defeat.wav`, 0.85), 220);   // the henchman's beaten grumble
   dialogue({
-    video: petAnim(bm), poster: SPRITE(bm.img), name: bm.name,
+    who: entry.id, scene: currentRegion().theme, enter: 'slump', name: bm.name,
     lines: bossDefeatLines(entry.id), cls: 'king-dlg boss-dlg', voice: `${entry.id}_defeat`,
     onDone: () => {
       const route = recordWin(entry.id, stars);
@@ -570,17 +600,13 @@ function onBattleLost(entry, foeDisp, opts = {}) {
   buzz(70); S.lose();
   recordLoss();
   const boss = entry.kind === 'boss' || entry.kind === 'glob';
-  show(`
-    <div class="screen result lose">
-      <div class="result-card">
-        <div class="res-burst">💢</div>
-        <h2 class="res-title">${boss ? 'Knocked Down!' : 'So close!'}</h2>
-        <img class="res-foe dim" src="${petImg(foeDisp)}">
-        <p class="res-line">No lives to lose — dust yourself off and try ${entryName(entry)} again. You stay right here.</p>
-        <button class="btn btn-go" id="retry">Try Again ▸</button>
-        <button class="btn-link" id="map">Back to map</button>
-      </div>
-    </div>`);
+  show(resultScreen({
+    scene: entry.kind === 'glob' ? 'king' : foeDisp.habitat || foeDisp.region || currentRegion().theme, id: entry.id, cls: 'lose',
+    title: boss ? 'Knocked Down!' : 'So close!', enter: 'hop',
+    line: `No lives to lose. Dust yourself off and try ${entryName(entry)} again. You stay right here.`,
+    buttons: `<button class="btn btn-go" id="retry">Try Again</button>
+        <button class="btn-link" id="map">Back to map</button>`
+  }));
   byId('retry').onclick = () => (replay || screenMap)();
   byId('map').onclick = () => screenMap();
 }
@@ -591,18 +617,18 @@ function screenRegionClear(toKing = false) {
   const cleared = REGIONS[ri] || REGIONS[REGIONS.length - 1];
   const nextTxt = toKing ? 'The path to Glob’s Throne lies open.' : `Next: <b>${REGIONS[state.region].name}</b>`;
   const foes = (state.adventure.regions[ri] || { foes: [] }).foes;
-  const roster = foes.map(f => `<img src="${SPRITE(getPet(f.id).sprite)}" title="${getPet(f.id).name}">`).join('');
+  const roster = foes.slice(0, 5).map(f => f.id).join(',');
   const cheerer = foes.length ? getPet(foes[foes.length - 1].id) : null;
   const cheer = cheerer ? `“We stand with you, friend.” — <b>${cheerer.name}</b>` : '';
   show(`
     <div class="screen region-clear theme-${cleared.theme}">
+      ${plate(cleared.theme)}
+      ${live('rc-roster', roster, 'The freed champions', 'data-enter="cheer"')}
       <div class="ri-card">
-        <div class="rc-shine">✨</div>
         <h1 class="ri-name">${cleared.name} is Free!</h1>
-        <div class="rc-roster">${roster}</div>
         <p class="rc-cheer">${cheer}</p>
         <p class="ri-blurb">Every champion here stands with you now. ${nextTxt}</p>
-        <button class="btn btn-go" id="go">${toKing ? 'To the Throne ▸' : 'Onward ▸'}</button>
+        <button class="btn btn-go" id="go">${toKing ? 'To the Throne' : 'Onward'}</button>
       </div>
     </div>`);
   S.regionClear();
@@ -616,22 +642,15 @@ function screenBossIntro() {
   const entry = currentFoe();        // the region's henchman
   const bm = getBoss(entry.id);
   const game = getGame(entry.game);
-  show(`
-    <div class="screen battle-intro boss-intro" style="--accent:${bm.color}">
-      <div class="bi-card boss-card">
-        <div class="bi-vs">💥 ${bm.name} — Glob’s Henchman</div>
-        ${animTag('bi-foe boss-foe', petAnim(bm), SPRITE(bm.img), bm.name)}
-        <h2 class="bi-name">${bm.name}</h2>
-        <div class="bi-epithet">${bm.epithet}</div>
-        <p class="bi-taunt">“${bm.taunt}”</p>
-        <div class="bi-game"><span class="bi-icon">${game.icon}</span>
-          <div><b>${game.name}</b><br><small>${game.howto}</small></div></div>
+  show(duelScreen({
+    scene: currentRegion().theme, id: entry.id, name: bm.name, epithet: bm.epithet, taunt: bm.taunt,
+    cls: 'boss-intro', style: `--accent:${bm.color}`, over: 'Glob’s henchman',
+    card: `${gameCard(game, game.howto)}
         ${star3Line(entry.game)}
-        <div class="bi-diff">Difficulty 🔥🔥🔥🔥${entry.difficulty >= 8 ? '🔥' : ''}</div>
-        <button class="btn btn-king" id="begin">Face ${bm.name} 💥</button>
-        <button class="btn-link" id="back">◂ Back to map</button>
-      </div>
-    </div>`);
+        <div class="bi-diff"><span>Difficulty</span>${flames(entry.difficulty >= 8 ? 5 : 4)}</div>`,
+    buttons: `<button class="btn btn-king" id="begin">Face ${bm.name}</button>
+        <button class="btn-link" id="back">Back to map</button>`
+  }));
   setTimeout(() => sfx(bm.sfx, 0.75), 60);   // the henchman's roar (like the champions)
   narrateSoon(`${entry.id}_taunt_0`, 1400);   // …then the taunt on the card
   byId('begin').onclick = () => startBossFight(entry, bm);
@@ -649,7 +668,7 @@ function screenGlobIntro() {
   setTimeout(() => sfx(GLOB.sfx, 0.8), 120);          // Glob's voice
   setTimeout(() => sfx('glob_laugh.wav', 0.85), 900); // …then his spoiled cackle
   dialogue({
-    video: petAnim(GLOB), poster: SPRITE(GLOB.img), name: GLOB.name,
+    who: 'glob', scene: 'king', name: GLOB.name,
     lines: GLOB_INTRO, cls: 'king-dlg glob-dlg', voice: 'glob_intro', onDone: startGlobFight
   });
 }
@@ -661,7 +680,7 @@ function startGlobFight() {
 function screenGlobDefeat() {
   setTimeout(() => sfx('glob_defeat.wav', 0.85), 200);   // his whiny "NO FAIR!" wail
   dialogue({
-    video: petAnim(GLOB), poster: SPRITE(GLOB.img), name: GLOB.name,
+    who: 'glob', scene: 'king', enter: 'slump', name: GLOB.name,
     lines: GLOB_DEFEAT, cls: 'king-dlg glob-dlg', voice: 'glob_defeat', onDone: screenEnding
   });
 }
@@ -677,29 +696,28 @@ function screenEnding() {
   const score = finalScore(), max = maxStars();
   const clean = state.continues === 0;
   show(`
-    <div class="screen ending">
+    <div class="screen ending theme-land">
+      ${plate('win')}
       <div class="end-card">
-        <div class="end-fire">🎆</div>
-        <h1 class="title small">The Realm is Free!</h1>
-        <img class="end-scene" src="${STORY_WIN}" alt="The whole realm, free at last">
-        <p class="end-text">
-          Glob’s crown goes dark, his spell shatters, and every creature wakes at once —
-          color and song flood back into Liitokala. The freed champions raise
-          <b>${hero.name}</b> high as the realm’s new guardian, the one heart that never knelt.
-        </p>
-        <div class="end-stars">Final Score: ★ ${score} / ${max + 6}</div>
-        <div class="end-sub">${{ story: '😊 Story', normal: '⚔️ Normal', hard: '🔥 Hard' }[state.mode] || '⚔️ Normal'} mode${clean ? ' · clean run bonus +6 ✨' : ` · ${state.continues} retr${state.continues > 1 ? 'ies' : 'y'}`}</div>
-        <div class="end-credit">✨ creatures by <b>Leila &amp; Archie</b> ✨</div>
-        ${spinsLeft() > 0 ? `
-        <div class="end-spins">${spinsJustWon > 0
-          ? `🎁 <b>+${spinsJustWon} Mystery Box spin${spinsJustWon === 1 ? '' : 's'}</b> earned!`
-          : `🎁 <b>${spinsLeft()}</b> Mystery Box spin${spinsLeft() === 1 ? '' : 's'} waiting`}</div>
-        <button class="btn btn-box" id="mbox">🎁 Open the Mystery Box (${spinsLeft()})</button>` : ''}
-        <input class="name-input" id="name" maxlength="14" placeholder="Your name" value="${escapeHtml(getName())}">
-        <button class="btn btn-go" id="submit">Submit to Leaderboard 🏆</button>
-        <div class="btn-row">
-          <button class="btn btn-2" id="share">📣 Share</button>
-          <button class="btn btn-2" id="again">Play Again</button>
+        <h1 class="title">The Realm is Free!</h1>
+        <div class="end-body panel">
+          <p class="end-text">
+            Glob’s crown goes dark, his spell shatters, and every creature wakes at once.
+            Color and song flood back into Liitokala, and the freed champions raise
+            <b>${hero.name}</b> high as the realm’s new guardian, the one heart that never knelt.
+          </p>
+          <div class="end-stars">${ic('star')}<b>${score}</b><i>/ ${max + 6}</i></div>
+          <div class="end-sub">${MODE_NAME[state.mode] || 'Normal'} mode${clean ? ' · clean run bonus +6' : ` · ${state.continues} retr${state.continues > 1 ? 'ies' : 'y'}`}</div>
+          <div class="end-credit">Creatures by <b>Leila &amp; Archie</b></div>
+          <input class="name-input" id="name" maxlength="14" placeholder="Your name" value="${escapeHtml(getName())}">
+        </div>
+        <div class="bi-actions">
+          ${spinsLeft() > 0 ? `<button class="btn btn-box" id="mbox">${ic('chest')} Mystery Box <span class="btn-n">${spinsJustWon > 0 ? '+' + spinsJustWon : spinsLeft()}</span></button>` : ''}
+          <button class="btn btn-go" id="submit">Submit to Leaderboard</button>
+          <div class="btn-row">
+            <button class="btn btn-2" id="share">Share</button>
+            <button class="btn btn-2" id="again">Play Again</button>
+          </div>
         </div>
       </div>
     </div>`);
@@ -729,7 +747,7 @@ async function shareOrCopy(btn, text) {
   }
   try {
     await navigator.clipboard.writeText(`${text} ${location.href}`);
-    const old = btn.textContent; btn.textContent = '✓ Copied!';
+    const old = btn.textContent; btn.textContent = 'Copied!';
     setTimeout(() => { btn.textContent = old; }, 1400);
   } catch {}
 }
@@ -750,7 +768,7 @@ async function renderBoard(listEl, highlight, board = 'adventure') {
   listEl.innerHTML = rows.map((r, i) => {
     const hot = highlight && r.name === highlight.name && r.score === highlight.score && Math.abs((r.ms || 0) - (highlight.ms || 0)) < 8000;
     const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`;
-    const icon = r.mode === 'gauntlet' ? '🔥' : r.mode === 'story' ? '😊' : '⚔️';
+    const icon = ic(r.mode === 'gauntlet' ? 'fire' : MODE_ICON[r.mode] || 'swords');
     return `<div class="lb-row ${hot ? 'me' : ''}">
       <span class="lb-rank">${medal}</span>
       <span class="lb-name">${escapeHtml(r.name)}</span>
@@ -762,20 +780,18 @@ async function renderBoard(listEl, highlight, board = 'adventure') {
 function screenLeaderboard(highlight, tab) {
   tab = tab || (highlight && highlight.mode === 'gauntlet' ? 'gauntlet' : 'adventure');
   const sub = tab === 'gauntlet'
-    ? 'Endless duels — most ★ before you fall!'
-    : `Most stars wins! (max ${maxStars() + 6} with the clean-run bonus)`;
+    ? 'Endless duels. Most stars before you fall wins.'
+    : `Most stars wins. ${maxStars() + 6} is a perfect, clean run.`;
   show(`
-    <div class="screen leaderboard">
-      <div class="lb-card">
-        <h1 class="title small">🏆 Leaderboard</h1>
-        <div class="seg lb-tabs">
-          <button class="seg-btn ${tab === 'adventure' ? 'on' : ''}" data-t="adventure">🗺 Adventure</button>
-          <button class="seg-btn ${tab === 'gauntlet' ? 'on' : ''}" data-t="gauntlet">🔥 Gauntlet</button>
-        </div>
-        <p class="subtitle">${sub}</p>
-        <div class="lb-list" id="list"></div>
-        <button class="btn btn-go" id="back">◂ Back to Title</button>
+    <div class="screen leaderboard list-screen theme-land">
+      ${plate('title', 'soft')}
+      ${topbar('Leaderboard')}
+      <div class="seg lb-tabs">
+        <button class="seg-btn ${tab === 'adventure' ? 'on' : ''}" data-t="adventure">${ic('map')}<span>Adventure</span></button>
+        <button class="seg-btn ${tab === 'gauntlet' ? 'on' : ''}" data-t="gauntlet">${ic('fire')}<span>Gauntlet</span></button>
       </div>
+      <p class="subtitle">${sub}</p>
+      <div class="lb-card panel"><div class="lb-list" id="list"></div></div>
     </div>`);
   APP.querySelectorAll('.lb-tabs .seg-btn').forEach(b => b.onclick = () => {
     if (b.dataset.t !== tab) { S.ui(); screenLeaderboard(highlight, b.dataset.t); }
@@ -799,38 +815,20 @@ function screenGauntletSelect() {
   const lives = livesFor(getMode());
   const best = gauntletBest();
   let pick = null;
+  const cast = shuffle(allPets().map(p => p.id)).slice(0, 3);
   show(`
-    <div class="screen select">
-      <h2 class="screen-title">🔥 The Gauntlet</h2>
-      <p class="ga-sub">Endless friendly duels! Champions arrive in random order and grow ever stronger.
-        You have ${lives} ❤ — earn ★ every round before you fall.${best ? ` Your best: <b>★ ${best}</b>` : ''}</p>
-      <div class="sel-grid" id="grid">
-        ${allPets().map(p => `
-          <button class="sel-cell" data-id="${p.id}">
-            <img src="${SPRITE(p.sprite)}" alt="${p.name}">
-            <span class="sel-name">${p.name}</span>
-          </button>`).join('')}
-      </div>
-      <div class="sel-bar" id="bar">
-        <div class="sel-info" id="info">Pick your champion.</div>
-        <button class="btn btn-go" id="begin" disabled>Enter the Gauntlet 🔥</button>
-        <button class="btn-link" id="back">◂ Title</button>
+    <div class="screen select gauntlet theme-king">
+      ${plate('king')}
+      ${topbar('The Gauntlet')}
+      <div class="sel-stage" id="selanim">${live('sel-live', cast.join(','), '')}</div>
+      <div class="sel-side">
+        <div class="sel-info" id="info"><p class="sel-p">Endless duels that grow ever stronger. You have ${lives} ❤. Earn ★ every round before you fall.${best ? ` Your best: <b>★ ${best}</b>` : ''}</p></div>
+        ${rosterGrid()}
+        <div class="bi-actions" id="bar"><button class="btn btn-go" id="begin" disabled>Enter the Gauntlet</button></div>
       </div>
     </div>`);
-  const grid = byId('grid'), info = byId('info'), begin = byId('begin');
-  grid.querySelectorAll('.sel-cell').forEach(c => {
-    c.onclick = () => {
-      S.select();
-      grid.querySelectorAll('.sel-cell').forEach(x => x.classList.remove('on'));
-      c.classList.add('on');
-      pick = c.dataset.id;
-      const p = getPet(pick);
-      info.innerHTML = `<b>${p.name}</b> <i>${flavor(p.id).epithet}</i><br><small>${p.power}</small>`;
-      begin.disabled = false;
-      sfx(p.sfx, 0.6);
-    };
-  });
-  begin.onclick = () => { if (pick) startGauntlet(pick); };
+  wireRoster(id => { pick = id; });
+  byId('begin').onclick = () => { if (pick) startGauntlet(pick); };
   byId('back').onclick = () => screenTitle();
 }
 
@@ -861,22 +859,14 @@ function gauntletHud() {
 function screenGauntletRound() {
   G.cur = nextGauntletFoe();
   const foe = getPet(G.cur.id), fl = flavor(foe.id), game = getGame(G.cur.game);
-  show(`
-    <div class="screen battle-intro">
-      <div class="bi-card">
-        ${gauntletHud()}
-        <img class="bi-foe" src="${SPRITE(foe.sprite)}" alt="${foe.name}">
-        <h2 class="bi-name">${foe.name}</h2>
-        <div class="bi-epithet">${fl.epithet}</div>
-        <div class="bi-attack">${G.cur.theme.proj} Attack: <b>${G.cur.theme.act}</b></div>
-        <div class="bi-game"><span class="bi-icon">${game.icon}</span>
-          <div><b>${game.name}</b><br><small>${G.cur.theme.howto || game.howto}</small></div></div>
+  show(duelScreen({
+    scene: foe.habitat, id: foe.id, name: foe.name, epithet: fl.epithet, cls: 'gauntlet', over: gauntletHud(),
+    card: `${gameCard(game, G.cur.theme.howto || game.howto, G.cur.theme.proj, G.cur.theme.act)}
         ${star3Line(G.cur.game)}
-        <div class="bi-diff">Difficulty ${'🔥'.repeat(Math.min(5, Math.ceil(G.cur.difficulty / 2)))}</div>
-        <button class="btn btn-go" id="begin">Fight ▸</button>
-        <button class="btn-link" id="bail">Retire &amp; bank your score</button>
-      </div>
-    </div>`);
+        <div class="bi-diff"><span>Difficulty</span>${flames(Math.min(5, Math.ceil(G.cur.difficulty / 2)))}</div>`,
+    buttons: `<button class="btn btn-go" id="begin">Fight</button>
+        <button class="btn-link" id="bail">Retire and bank your score</button>`
+  }));
   byId('begin').onclick = () => runGauntletBattle();
   byId('bail').onclick = () => screenGauntletOver();
 }
@@ -905,18 +895,12 @@ function runGauntletBattle() {
 
 function screenGauntletWin(foe, stars) {
   buzz(40);
-  show(`
-    <div class="screen result win">
-      <div class="result-card">
-        <div class="res-burst">🔥</div>
-        <h2 class="res-title">Round ${G.round} Cleared!</h2>
-        <img class="res-foe" src="${SPRITE(foe.sprite)}">
-        <div class="res-stars" id="stars">${'<span class="star-slot">☆</span>'.repeat(3)}</div>
-        <p class="res-line">Score <b>★ ${G.score}</b> · ${'❤'.repeat(G.lives)}</p>
-        <button class="btn btn-go" id="next">Next Duel ▸</button>
-        <button class="btn-link" id="bail">Retire &amp; bank your score</button>
-      </div>
-    </div>`);
+  show(resultScreen({
+    scene: foe.habitat, id: foe.id, cls: 'win', title: `Round ${G.round} Cleared!`, enter: 'cheer', stars: true,
+    line: `Score <b>★ ${G.score}</b> &nbsp; ${'❤'.repeat(G.lives)}`,
+    buttons: `<button class="btn btn-go" id="next">Next Duel</button>
+        <button class="btn-link" id="bail">Retire and bank your score</button>`
+  }));
   setTimeout(() => sfx(foe.sfx, 0.6), 50);
   S.win();
   confetti(document.querySelector('.screen'), 26);
@@ -927,18 +911,12 @@ function screenGauntletWin(foe, stars) {
 
 function screenGauntletLose(foe) {
   const hearts = '❤'.repeat(G.lives) + '🖤'.repeat(Math.max(0, G.maxLives - G.lives));
-  show(`
-    <div class="screen result lose">
-      <div class="result-card">
-        <div class="res-burst">💫</div>
-        <h2 class="res-title">Knocked Down…</h2>
-        <img class="res-foe dim" src="${SPRITE(foe.sprite)}">
-        <p class="res-line"><b>${foe.name}</b> takes the round. Hearts left: <b>${hearts}</b><br>
-          A new challenger steps up!</p>
-        <button class="btn btn-go" id="next">Keep Fighting ▸</button>
-        <button class="btn-link" id="bail">Retire &amp; bank your score</button>
-      </div>
-    </div>`);
+  show(resultScreen({
+    scene: foe.habitat, id: foe.id, cls: 'lose', title: 'Knocked Down', enter: 'hop',
+    line: `<b>${foe.name}</b> takes the round. Hearts left: <b>${hearts}</b><br>A new challenger steps up!`,
+    buttons: `<button class="btn btn-go" id="next">Keep Fighting</button>
+        <button class="btn-link" id="bail">Retire and bank your score</button>`
+  }));
   byId('next').onclick = () => screenGauntletRound();
   byId('bail').onclick = () => screenGauntletOver();
 }
@@ -949,23 +927,28 @@ function screenGauntletOver() {
   const newBest = G.score > 0 && G.score > prevBest;
   const hero = getPet(G.heroId);
   show(`
-    <div class="screen ending">
+    <div class="screen ending gauntlet-over theme-king">
+      ${plate('king')}
+      ${live('end-hero', G.heroId, hero.name, 'data-enter="cheer"')}
       <div class="end-card">
-        <div class="end-fire">🔥</div>
-        <h1 class="title small">The Gauntlet Ends</h1>
-        <div class="ga-round-big">${G.round}</div>
-        <p class="end-text">round${G.round === 1 ? '' : 's'} conquered with <b>${hero.name}</b></p>
-        <div class="end-stars">Score: ★ ${G.score}</div>
-        ${newBest
-          ? '<div class="ga-best">🎉 New personal best!</div>'
-          : prevBest > 0 ? `<div class="end-sub">Personal best: ★ ${Math.max(prevBest, G.score)}</div>` : ''}
-        <input class="name-input" id="name" maxlength="14" placeholder="Your name" value="${escapeHtml(getName())}">
-        <button class="btn btn-go" id="submit" ${G.score > 0 ? '' : 'disabled'}>Submit to Leaderboard 🏆</button>
-        <div class="btn-row">
-          <button class="btn btn-2" id="share">📣 Share</button>
-          <button class="btn btn-2" id="again">Run Again</button>
+        <h1 class="title">The Gauntlet Ends</h1>
+        <div class="end-body panel">
+          <div class="ga-round-big">${G.round}</div>
+          <p class="end-text">round${G.round === 1 ? '' : 's'} conquered with <b>${hero.name}</b></p>
+          <div class="end-stars">${ic('star')}<b>${G.score}</b></div>
+          ${newBest
+            ? '<div class="ga-best">New personal best!</div>'
+            : prevBest > 0 ? `<div class="end-sub">Personal best: ★ ${Math.max(prevBest, G.score)}</div>` : ''}
+          <input class="name-input" id="name" maxlength="14" placeholder="Your name" value="${escapeHtml(getName())}">
         </div>
-        <button class="btn-link" id="title">Quit to title</button>
+        <div class="bi-actions">
+          <button class="btn btn-go" id="submit" ${G.score > 0 ? '' : 'disabled'}>Submit to Leaderboard</button>
+          <div class="btn-row">
+            <button class="btn btn-2" id="share">Share</button>
+            <button class="btn btn-2" id="again">Run Again</button>
+          </div>
+          <button class="btn-link" id="title">Quit to title</button>
+        </div>
       </div>
     </div>`);
   if (newBest) { S.win(); confetti(document.querySelector('.screen'), 50); }
@@ -991,33 +974,31 @@ function screenCollection() {
   const owned = ownedModelCount();
   const spins = spinsLeft();
   show(`
-    <div class="screen collect">
-      <h2 class="screen-title">🎁 Collection</h2>
-      <p class="dex-sub">Real <b>3D models</b> of the realm's champions — and its villains! Free the realm to earn
-        Mystery Box spins (😊 1 · ⚔️ 3 · 🔥 10), then tap an unlocked model to inspect it.</p>
-      <div class="col-top">
-        <span class="col-progress">📦 <b>${owned}</b> / ${roster.length} collected</span>
-        <button class="btn btn-box col-open" id="open" ${spins > 0 ? '' : 'disabled'}>
-          🎁 Mystery Box${spins > 0 ? ` (${spins})` : ''}</button>
+    <div class="screen collect list-screen theme-king">
+      ${plate('king', 'soft')}
+      ${topbar('Collection', `<span class="col-progress"><b>${owned}</b>/${roster.length}</span>`)}
+      <div class="scroll">
+        <div class="col-top panel">
+          ${ic('chest', 'big')}
+          <div><h2>Mystery Box</h2>
+          <p>Free the realm to earn spins: 1 on Story, 3 on Normal, 10 on Hard. Tap an unlocked figure to inspect it in 3D.</p></div>
+          <button class="btn btn-box col-open" id="open" ${spins > 0 ? '' : 'disabled'}>${spins > 0 ? `Open <span class="btn-n">${spins}</span>` : 'No spins left'}</button>
+        </div>
+        <div class="col-grid">
+          ${roster.map(id => {
+            const m = modelInfo(id), n = modelCount(id);
+            return n > 0
+              ? `<button class="col-cell owned ${m.villain ? 'villain' : ''}" data-id="${id}">
+                   <img src="${token(id)}" alt="">
+                   <span class="col-name">${m.name}</span>
+                   ${n > 1 ? `<span class="col-dupe">×${n}</span>` : ''}
+                 </button>`
+              : `<div class="col-cell locked ${m.villain ? 'villain' : ''}">
+                   <img src="${token(id)}" alt="Undiscovered">
+                 </div>`;
+          }).join('')}
+        </div>
       </div>
-      ${spins === 0 ? '<p class="col-hint">No spins left — beat Evil King Glob to earn more!</p>' : ''}
-      <div class="col-grid">
-        ${roster.map(id => {
-          const m = modelInfo(id), n = modelCount(id);
-          return n > 0
-            ? `<button class="col-cell owned ${m.villain ? 'villain' : ''}" data-id="${id}">
-                 <img src="${SPRITE(m.img)}" alt="${m.name}">
-                 <span class="col-name">${m.name}</span>
-                 ${n > 1 ? `<span class="col-dupe">×${n}</span>` : ''}
-                 <span class="col-3d">3D</span>
-               </button>`
-            : `<div class="col-cell locked ${m.villain ? 'villain' : ''}">
-                 <span class="col-q">?</span>
-                 <span class="col-name">???</span>
-               </div>`;
-        }).join('')}
-      </div>
-      <div class="dex-foot"><button class="btn btn-go" id="back">◂ Back to Title</button></div>
     </div>`);
   byId('back').onclick = () => screenTitle();
   byId('open').onclick = () => { if (spinsLeft() > 0) screenMysteryBox(); };
@@ -1038,18 +1019,19 @@ function screenMysteryBox(backFn = screenCollection) {
   let spinning = false;
 
   const render = () => show(`
-    <div class="screen mbox">
-      <h2 class="screen-title">🎁 Mystery Box</h2>
-      <p class="mb-sub">Something wonderful is inside… but who?</p>
+    <div class="screen mbox theme-king">
+      ${plate('king')}
+      ${topbar('Mystery Box')}
       <div class="mb-stage" id="stage">
         <div class="mb-reelwin"><div class="mb-reel" id="reel">
-          ${Array.from({ length: 3 }, () => '<div class="mb-cell"><span class="mb-mystery">?</span></div>').join('')}
+          ${Array.from({ length: 3 }, () => `<div class="mb-cell">${ic('mask')}</div>`).join('')}
         </div></div>
-        <div class="mb-box" id="box"><div class="mb-lid"></div><div class="mb-body"><span class="mb-q">?</span></div></div>
+        <div class="mb-box" id="box"><i class="mb-shut"></i><i class="mb-open"></i></div>
       </div>
-      <div class="mb-count" id="count">🎟 Spins left: <b>${spinsLeft()}</b></div>
-      <button class="btn btn-box" id="spin" ${spinsLeft() > 0 ? '' : 'disabled'}>Open the Box! 🎁</button>
-      <button class="btn-link" id="back">◂ Collection</button>
+      <div class="bi-actions">
+        <div class="mb-count" id="count">Spins left <b>${spinsLeft()}</b></div>
+        <button class="btn btn-box" id="spin" ${spinsLeft() > 0 ? '' : 'disabled'}>Open the Box</button>
+      </div>
     </div>`);
   render();
   byId('back').onclick = () => backFn();
@@ -1061,7 +1043,7 @@ function screenMysteryBox(backFn = screenCollection) {
     const prizeId = roster[(Math.random() * roster.length) | 0];
     const isNew = grantModel(prizeId);             // banked immediately — safe even if closed mid-spin
     const prize = modelInfo(prizeId);
-    byId('count').innerHTML = `🎟 Spins left: <b>${spinsLeft()}</b>`;
+    byId('count').innerHTML = `Spins left <b>${spinsLeft()}</b>`;
     const spinBtn = byId('spin'); spinBtn.disabled = true;
 
     // build the reel: a rush of random faces, the prize as the grand finale
@@ -1069,7 +1051,7 @@ function screenMysteryBox(backFn = screenCollection) {
     const cells = 26;
     const strip = Array.from({ length: cells - 1 }, () => modelInfo(roster[(Math.random() * roster.length) | 0]));
     strip.push(prize);
-    reel.innerHTML = strip.map(m => `<div class="mb-cell"><img src="${SPRITE(m.img)}" alt=""></div>`).join('');
+    reel.innerHTML = strip.map(m => `<div class="mb-cell"><img src="${token(m.id)}" alt=""></div>`).join('');
     box.classList.remove('burst'); box.classList.add('shake');
 
     // ease-out scroll with a tick as each face flies past
@@ -1100,18 +1082,19 @@ function screenMysteryBox(backFn = screenCollection) {
     }
 
     function reveal() {
-      const pop = el('div', 'mb-pop', `
-        <div class="mb-card ${isNew ? 'new' : 'dupe'} ${prize.villain ? 'villain' : ''}">
-          <div class="mb-banner">${isNew ? '✨ NEW UNLOCK! ✨' : `Duplicate ×${modelCount(prizeId)}`}</div>
-          ${prize.villain ? '<div class="mb-rare">👑 VILLAIN</div>' : ''}
-          <img class="mb-art" src="${SPRITE(prize.img)}" alt="${prize.name}">
+      const pop = el('div', `mb-pop ${isNew ? 'new' : 'dupe'} ${prize.villain ? 'villain' : ''}`, `
+        ${live('mb-art', prizeId, prize.name, 'data-enter="arrive"')}
+        <div class="mb-card">
+          <div class="mb-banner">${isNew ? 'New figure!' : `Duplicate ×${modelCount(prizeId)}`}${prize.villain ? ' <span class="mb-rare">Villain</span>' : ''}</div>
           <h2 class="bi-name">${prize.name}</h2>
           <div class="bi-epithet">${prize.epithet}</div>
-          <button class="btn btn-go" id="view3d">🔍 View in 3D</button>
-          ${spinsLeft() > 0 ? `<button class="btn btn-box" id="respin">🎁 Spin Again (${spinsLeft()})</button>` : ''}
-          <button class="btn-link" id="done">${spinsLeft() > 0 ? 'Save the rest for later' : '◂ To the Collection'}</button>
+          <div class="bi-actions">
+            <button class="btn btn-go" id="view3d">Inspect in 3D</button>
+            ${spinsLeft() > 0 ? `<button class="btn btn-box" id="respin">Open Another <span class="btn-n">${spinsLeft()}</span></button>` : ''}
+            <button class="btn-link" id="done">${spinsLeft() > 0 ? 'Save the rest for later' : 'To the Collection'}</button>
+          </div>
         </div>`);
-      document.querySelector('.screen').appendChild(pop);
+      document.querySelector('.screen').appendChild(pop); mountLive(pop);
       pop.querySelector('#view3d').onclick = () => openModelViewer(prize, modelUrl(prizeId));
       const rs = pop.querySelector('#respin');
       if (rs) rs.onclick = () => { S.ui(); spinning = false; render(); byId('back').onclick = () => backFn(); byId('spin').onclick = () => spin(); spin(); };
@@ -1124,28 +1107,29 @@ function screenMysteryBox(backFn = screenCollection) {
 function screenDex() {
   playMusic('gallery.mp3', 0.42, 'title.mp3');
   show(`
-    <div class="screen dex">
-      <h2 class="screen-title">📖 Critterdex</h2>
-      <p class="dex-sub">All ${allPets().length} champions of Liitokala. Tap one to meet them and 🎯 practice their minigame — ★ is your best battle ever.</p>
-      <div class="dex-grid">
-        ${allPets().map(p => {
-          const best = bestStarsFor(p.id);
-          return `<button class="dex-cell" data-id="${p.id}">
-            <img src="${SPRITE(p.sprite)}" alt="${p.name}">
-            <span class="dex-name">${p.name}</span>
-            <span class="dex-best">${best ? '★'.repeat(best) : '·'}</span>
-          </button>`;
-        }).join('')}
+    <div class="screen dex list-screen theme-land">
+      ${plate('title', 'soft')}
+      ${topbar('Critterdex')}
+      <div class="scroll">
+        <p class="dex-sub">All ${allPets().length} champions of Liitokala. Tap one to meet them and practice their duel.</p>
+        ${[['land', 'tree', 'Land'], ['sea', 'wave', 'Sea'], ['sky', 'mountain', 'Sky']].map(([h, i, n]) => `
+        <h2 class="dex-h">${ic(i)}<span>${n}</span></h2>
+        <div class="dex-grid">
+          ${allPets().filter(p => p.habitat === h).map(p => `<button class="dex-cell h-${h}" data-id="${p.id}">
+              <img src="${token(p.sprite)}" alt="">
+              <span class="dex-name">${p.name}</span>
+              <span class="dex-best">${starRow(bestStarsFor(p.id))}</span>
+            </button>`).join('')}
+        </div>`).join('')}
+        <h2 class="dex-h dex-badges-title">${ic('medal')}<span>Badges</span><small>${badgeCount()} / ${BADGES.length}</small></h2>
+        <div class="badge-grid">
+          ${BADGES.map(b => `
+            <div class="badge-item ${hasBadge(b.id) ? 'earned' : 'locked'}">
+              <span class="bi2-icon">${b.icon}</span>
+              <span><span class="bi2-name">${b.name}</span><span class="bi2-desc">${b.desc}</span></span>
+            </div>`).join('')}
+        </div>
       </div>
-      <h3 class="dex-badges-title">🏅 Badges <span>${badgeCount()} / ${BADGES.length}</span></h3>
-      <div class="badge-grid">
-        ${BADGES.map(b => `
-          <div class="badge-item ${hasBadge(b.id) ? 'earned' : 'locked'}">
-            <span class="bi2-icon">${hasBadge(b.id) ? b.icon : '🔒'}</span>
-            <span><span class="bi2-name">${b.name}</span><br><span class="bi2-desc">${b.desc}</span></span>
-          </div>`).join('')}
-      </div>
-      <div class="dex-foot"><button class="btn btn-go" id="back">◂ Back to Title</button></div>
     </div>`);
   byId('back').onclick = () => screenTitle();
   APP.querySelectorAll('.dex-cell').forEach(c => c.onclick = () => { S.select(); dexDetail(c.dataset.id); });
@@ -1157,28 +1141,28 @@ function dexDetail(id) {
   const b = BATTLES[id] || {};
   const game = getGame(b.game);
   const best = bestStarsFor(id);
-  const hab = { land: '🌳 Land', sea: '🌊 Sea', sky: '⛰️ Sky' }[p.habitat] || '';
-  const pop = el('div', 'dex-pop', `
+  const pop = el('div', `dex-pop theme-${p.habitat}`, `
     <div class="dex-card">
+      ${plate(p.habitat)}
       <button class="dex-close" aria-label="Close">✕</button>
-      <img class="dex-art" src="${SPRITE(p.sprite)}" alt="${p.name}">
-      <h2 class="bi-name">${p.name}</h2>
-      <div class="bi-epithet">${fl.epithet}</div>
-      <div class="dex-hab">${hab}</div>
-      <p class="dex-power">${p.power}</p>
-      <div class="dex-row"><span class="ic">${b.proj || '⭐'}</span>
-        <span><b>${b.act || 'Champion’s Trial'}</b><br><small>signature attack</small></span></div>
-      <div class="dex-row"><span class="ic">${game.icon}</span>
-        <span><b>${game.name}</b><br><small>${b.howto || game.howto}</small></span></div>
-      <div class="dex-prac-row">
-        <span class="dex-prac-label">🎯 Practice</span>
-        <button class="prac-btn" data-d="2">😊 Easy</button>
-        <button class="prac-btn" data-d="5">⚔️ Medium</button>
-        <button class="prac-btn" data-d="8">🔥 Hard</button>
+      ${live('dex-art', id, p.name, 'data-enter="arrive"')}
+      <div class="dex-body">
+        <h2 class="bi-name">${p.name}</h2>
+        <div class="bi-epithet">${fl.epithet}</div>
+        <div class="panel">
+          <p class="dex-power">${p.power}</p>
+          ${gameCard(game, b.howto || game.howto, b.proj, b.act || 'Champion’s Trial')}
+          <div class="dex-stars">${best ? `<span>Your best</span>${starRow(best)}` : 'Not yet bested in battle'}</div>
+        </div>
+        <div class="dex-prac-label">Practice</div>
+        <div class="dex-prac-row">
+          <button class="prac-btn" data-d="2">Easy</button>
+          <button class="prac-btn" data-d="5">Medium</button>
+          <button class="prac-btn" data-d="8">Hard</button>
+        </div>
       </div>
-      <div class="dex-stars">${best ? 'Your best: ' + '★'.repeat(best) + '☆'.repeat(3 - best) : 'Not yet bested in battle…'}</div>
     </div>`);
-  document.querySelector('.screen').appendChild(pop);
+  document.querySelector('.screen').appendChild(pop); mountLive(pop);
   sfx(p.sfx, 0.8);
   pop.querySelectorAll('.prac-btn').forEach(b => b.onclick = () => {
     S.ui(); pop.remove(); startPractice(id, +b.dataset.d);
@@ -1192,7 +1176,7 @@ function dexDetail(id) {
 /* ════════ PRACTICE MODE (from the Critterdex) ════════
    Friendly training against any champion at a chosen level. Nothing is
    recorded — no stars, badges or hearts — it's pure rehearsal. */
-const PRAC_LABEL = { 2: '😊 Easy', 5: '⚔️ Medium', 8: '🔥 Hard' };
+const PRAC_LABEL = { 2: 'Easy', 5: 'Medium', 8: 'Hard' };
 const PRAC_NEXT = { 2: 5, 5: 8 };
 
 function startPractice(foeId, diff) {
@@ -1221,21 +1205,16 @@ function screenPracticeResult(foeId, diff, res) {
   const stars = res.stars || 1;
   const next = PRAC_NEXT[diff];
   const mastered = res.win && !next;
-  show(`
-    <div class="screen result ${res.win ? 'win' : 'lose'}">
-      <div class="result-card">
-        <div class="res-burst">🎯</div>
-        <h2 class="res-title">${res.win ? 'Practice Cleared!' : 'Good Practice!'}</h2>
-        <img class="res-foe ${res.win ? '' : 'dim'}" src="${SPRITE(foe.sprite)}">
-        ${res.win ? `<div class="res-stars" id="stars">${'<span class="star-slot">☆</span>'.repeat(3)}</div>` : ''}
-        <p class="res-line">${PRAC_LABEL[diff] || diff} · <b>${foe.name}</b><br>
-          ${mastered ? 'Mastered! Now show the realm ⚔️' : res.win ? 'Nicely done — fancy a tougher round?' : 'No harm done — practice never counts. Try again!'}</p>
-        <p class="end-sub">Just practice — no stars or records changed.</p>
-        <button class="btn btn-go" id="again">${res.win ? 'Once More ▸' : 'Try Again ▸'}</button>
-        ${res.win && next ? `<button class="btn btn-2" id="harder">Level Up: ${PRAC_LABEL[next]} ▸</button>` : ''}
-        <button class="btn-link" id="back">◂ Back to Critterdex</button>
-      </div>
-    </div>`);
+  show(resultScreen({
+    scene: foe.habitat, id: foe.id, cls: res.win ? 'win' : 'lose', title: res.win ? 'Practice Cleared!' : 'Good Practice!',
+    enter: res.win ? 'cheer' : 'hop', stars: res.win,
+    line: `<b>${foe.name}</b>, ${PRAC_LABEL[diff] || diff}<br>
+          ${mastered ? 'Mastered! Now show the realm.' : res.win ? 'Nicely done. Fancy a tougher round?' : 'No harm done, practice never counts. Try again!'}`,
+    sub: '<p class="end-sub">Just practice: no stars or records changed.</p>',
+    buttons: `<button class="btn btn-go" id="again">${res.win ? 'Once More' : 'Try Again'}</button>
+        ${res.win && next ? `<button class="btn btn-2" id="harder">Level Up: ${PRAC_LABEL[next]}</button>` : ''}
+        <button class="btn-link" id="back">Back to Critterdex</button>`
+  }));
   if (res.win) { buzz(40); S.win(); confetti(document.querySelector('.screen'), 26); revealStars(stars); }
   else S.bad();
   byId('again').onclick = () => startPractice(foeId, diff);
@@ -1244,39 +1223,42 @@ function screenPracticeResult(foeId, diff, res) {
 }
 
 /* ════════ shared dialogue ════════
-   portrait: a small bobbing image · video: an autoplay clip (boss anim) ·
-   image: a big scene splash (shown from beat `imageFrom` onward) */
-function dialogue({ portrait, video, poster, image, imageFrom = 0, name, lines, cls = '', voice = null, onDone }) {
+   scene: the backdrop · scene2/from: a second backdrop that fades in at beat
+   `from` · who: the creature speaking, alive on stage */
+function dialogue({ who, scene, scene2, from = 0, enter = 'arrive', name, lines, cls = '', voice = null, onDone }) {
   let i = 0;
-  const showScene = idx => image && idx >= imageFrom;
   // `voice` names the recorded block; line n is <voice>_<n>. Silent if unrecorded.
   const say = idx => { if (voice) narrate(`${voice}_${idx}`); };
-  const render = () => {
-    show(`
-      <div class="screen story ${cls}">
-        <div class="story-card">
-          ${video ? animTag('story-portrait', video, poster || '', name || '') : ''}
-          ${portrait && !video ? `<img class="story-portrait" src="${portrait}">` : ''}
-          ${image ? `<img class="story-scene ${showScene(i) ? '' : 'hide'}" id="sscene" src="${image}">` : ''}
-          ${name ? `<div class="story-name">${name}</div>` : ''}
-          <p class="story-text" id="stext">${lines[i]}</p>
-          <button class="btn btn-go" id="next">${i < lines.length - 1 ? 'Next ▸' : 'Continue ▸'}</button>
-          ${lines.length > 1 ? '<button class="btn-link" id="skip">Skip ▸▸</button>' : ''}
+  show(`
+    <div class="screen story ${cls} theme-${scene === 'title' ? 'land' : scene}">
+      ${plate(scene, 'drift-in')}
+      ${scene2 ? `<div class="plate p-${scene2} drift-in story-scene ${from <= 0 ? '' : 'hide'}" id="sscene"></div>` : ''}
+      ${who ? live('story-portrait', who, name || '', `data-enter="${enter}"`) : ''}
+      <div class="story-card panel">
+        ${name ? `<div class="story-name">${name}</div>` : ''}
+        <p class="story-text" id="stext">${lines[0]}</p>
+        <div class="story-nav">
+          ${lines.length > 1 ? '<button class="btn-link" id="skip">Skip</button>' : '<span></span>'}
+          <span class="story-dots">${lines.length > 1 ? lines.map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('') : ''}</span>
+          <button class="btn btn-go" id="next">${lines.length > 1 ? 'Next' : 'Continue'}</button>
         </div>
-      </div>`);
-    byId('next').onclick = () => {
-      i++;
-      if (i < lines.length) {
-        say(i);
-        byId('stext').textContent = lines[i];
-        byId('next').textContent = i < lines.length - 1 ? 'Next ▸' : 'Continue ▸';
-        const sc = byId('sscene'); if (sc) sc.classList.toggle('hide', !showScene(i));
-        if (i === lines.length - 1) { const sk = byId('skip'); if (sk) sk.remove(); }
-      } else { stopNarration(); onDone(); }
-    };
-    const sk = byId('skip');
-    if (sk) sk.onclick = () => { stopNarration(); onDone(); };
+      </div>
+    </div>`);
+  const dots = APP.querySelectorAll('.story-dots i'), foe = APP.querySelector('.story-portrait');
+  byId('next').onclick = () => {
+    i++;
+    if (i < lines.length) {
+      say(i);
+      const t = byId('stext'); t.textContent = lines[i];
+      t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
+      dots.forEach((d, k) => d.classList.toggle('on', k <= i));
+      byId('next').textContent = i < lines.length - 1 ? 'Next' : 'Continue';
+      const sc = byId('sscene'); if (sc) sc.classList.toggle('hide', i < from);
+      if (foe && enter !== 'slump') act(foe, i % 2 ? 'strike' : 'hop');
+      if (i === lines.length - 1) { const sk = byId('skip'); if (sk) sk.style.visibility = 'hidden'; }
+    } else { stopNarration(); onDone(); }
   };
-  render();
+  const sk = byId('skip');
+  if (sk) sk.onclick = () => { stopNarration(); onDone(); };
   say(0);
 }

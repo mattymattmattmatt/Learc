@@ -1,13 +1,14 @@
 /* Memory Echo — the foe flashes a pattern of elemental runes; repeat it
    back. One mistake and you lose. The pattern grows with difficulty. */
+import { ic } from '../art.js';
 import { el, wait, sfx, buzz, S } from '../util.js';
 import { stageHTML, hitFlash } from './stage.js';
 
 const PADS = [
-  { c: 'pad-fire',  e: '🔥' },
-  { c: 'pad-water', e: '💧' },
-  { c: 'pad-leaf',  e: '🍃' },
-  { c: 'pad-bolt',  e: '⚡' }
+  { c: 'pad-fire' },
+  { c: 'pad-water' },
+  { c: 'pad-leaf' },
+  { c: 'pad-bolt' }
 ];
 
 export default {
@@ -22,9 +23,9 @@ export default {
 
       area.innerHTML = `
         ${stageHTML(ctx, 'mem')}
-        <div class="mem-status" id="st">Watch carefully — ${len} runes…</div>
+        <div class="mem-status" id="st">Watch carefully: ${len} runes</div>
         <div class="mem-grid">
-          ${PADS.map((p, i) => `<button class="mem-pad ${p.c}" data-i="${i}" disabled>${p.e}</button>`).join('')}
+          ${PADS.map((p, i) => `<button class="mem-pad ${p.c}" data-i="${i}" disabled aria-label="${p.c.slice(4)} rune">${ic('rune-' + p.c.slice(4))}</button>`).join('')}
         </div>`;
       const st = area.querySelector('#st');
       const pads = [...area.querySelectorAll('.mem-pad')];
@@ -48,7 +49,7 @@ export default {
           if (i === seq[pos]) {
             pos++; buzz(12); S.rune(i);
             if (pos >= seq.length) finish(true);
-            else st.textContent = `${pos} / ${seq.length} — keep going!`;
+            else st.textContent = `${pos} / ${seq.length}: keep going!`;
           } else {
             hitFlash(heroEl); S.bad(); finish(false);
           }
@@ -57,7 +58,7 @@ export default {
 
       function finish(win) {
         pads.forEach(p => { p.disabled = true; p.onclick = null; });
-        st.textContent = win ? 'Perfect echo! 🎉' : 'Wrong rune! 💥';
+        st.textContent = win ? 'Perfect echo!' : 'Wrong rune!';
         if (!win) sfx(ctx.foe.sfx, 0.7);
         if (win) hitFlash(foeEl);
         buzz(win ? 30 : 60);

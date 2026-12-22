@@ -28,7 +28,7 @@ export default {
       const buildBricks = () => {
         bricks.forEach(b => b.node.remove()); bricks.length = 0;
         const m = 8, bw = (W - m * (cols + 1)) / cols, bh = clamp(H * 0.05, 16, 26);
-        const colors = ['#ff5a86', '#ffd23f', '#5cc6ff', '#5fe39a'];
+        const colors = ['#c23f33', '#d9982f', '#2c7f86', '#6a9a48'];
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
           const n = el('div', 'pd-brick'); const x = m + c * (bw + m), y = 50 + r * (bh + m);
           n.style.cssText = `left:${x}px;top:${y}px;width:${bw}px;height:${bh}px;background:${colors[r % colors.length]}`;

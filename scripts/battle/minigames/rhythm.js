@@ -7,7 +7,7 @@ import { stageHTML, hitFlash } from './stage.js';
 
 const L = 4;
 const LANE_FREQ = [523.25, 587.33, 659.25, 783.99];          // C5 D5 E5 G5 — all consonant
-const LANE_COLOR = ['#5fe39a', '#ff5a86', '#ffd23f', '#5cc6ff'];
+const LANE_COLOR = ['#7dbb5c', '#d9483a', '#efb743', '#3f9fb0'];
 
 /* songs as [lane, beats] — lane 0..3 maps to the pitches above.
    Pentatonic-ish, so any hit sounds musical and the melody is recognisable. */

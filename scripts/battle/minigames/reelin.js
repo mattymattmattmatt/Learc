@@ -7,6 +7,7 @@
    grip make it a real fight. (Canvas-rendered; ctx.difficulty scales the
    fish's speed, the grip size and how fast fish bolt.) */
 import { clamp, rand, loop, sfx, buzz, petImg, S } from '../util.js';
+import { drawIcon, img } from '../art.js';
 
 export default {
   id: 'reelin', name: 'Reel It In', icon: '🎣',
@@ -38,7 +39,7 @@ export default {
             <span class="rl-prog">🎣 <b id="cnt">0</b>/${goal}</span>
           </div>
           <button class="rl-quit" id="quit">✕</button>
-          <div class="dg-hint">Hold to reel up · release to sink · keep the fish in the grip</div>
+          <div class="dg-hint">Hold to reel up, release to sink</div>
         </div>`;
       const wrap = area.querySelector('.rl-wrap');
       const cv = area.querySelector('#cv'), g = cv.getContext('2d');
@@ -81,12 +82,12 @@ export default {
       renderLife();
 
       function caught() {
-        score++; cnt.textContent = score; S.reelLand(); sfx('catch.wav', 0.7); buzz(28); msg = 'Hooked! 🎣'; msgT = 0.9;
+        score++; cnt.textContent = score; S.reelLand(); sfx('catch.wav', 0.7); buzz(28); msg = 'Hooked!'; msgT = 0.9;
         if (score >= goal) return win();
         newFish();
       }
       function escaped() {
-        health--; renderLife(); S.bad(); buzz(90); flash = 1; shake = 1; msg = 'It got away! 💨'; msgT = 0.9;
+        health--; renderLife(); S.bad(); buzz(90); flash = 1; shake = 1; msg = 'It got away!'; msgT = 0.9;
         if (health <= 0) return lose();
         newFish();
       }
@@ -165,6 +166,7 @@ export default {
       };
       function drawFish(x, y, s, dir) {
         g.save(); g.translate(x, y); g.scale(dir, 1);
+        if (drawIcon(g, 'fish' + (score % 3 + 1), 0, 0, s * 3.6)) { g.restore(); return; }
         g.fillStyle = '#ff9a5a'; g.strokeStyle = '#fff'; g.lineWidth = 2;
         g.beginPath(); g.ellipse(0, 0, s, s * 0.62, 0, 0, 6.28); g.fill(); g.stroke();
         g.beginPath(); g.moveTo(-s * 0.8, 0); g.lineTo(-s * 1.5, -s * 0.6); g.lineTo(-s * 1.5, s * 0.6); g.closePath(); g.fillStyle = '#ff7a3a'; g.fill();
@@ -175,21 +177,26 @@ export default {
         g.save();
         if (shake > 0) { const m = shake * 6; g.translate(rand(-m, m), rand(-m, m)); }
         // water
+        const bg = img(`assets/art/plates/sea_${W > H ? 'l' : 'p'}.webp`);
+        if (bg.naturalWidth) {
+          const k = Math.max((W + 20) / bg.naturalWidth, (H + 20) / bg.naturalHeight), w = bg.naturalWidth * k, h = bg.naturalHeight * k;
+          g.drawImage(bg, (W - w) / 2, H + 10 - h, w, h);
+        } else { g.fillStyle = '#1a6a7c'; g.fillRect(-30, -30, W + 60, H + 60); }
         const grd = g.createLinearGradient(0, 0, 0, H);
-        grd.addColorStop(0, '#bfe9ff'); grd.addColorStop(0.32, '#5fb8ee'); grd.addColorStop(1, '#1f5e9e');
+        grd.addColorStop(0, 'rgba(150,230,225,.4)'); grd.addColorStop(0.3, 'rgba(10,60,74,.12)'); grd.addColorStop(1, 'rgba(4,24,34,.62)');
         g.fillStyle = grd; g.fillRect(-30, -30, W + 60, H + 60);
         g.fillStyle = 'rgba(255,255,255,.22)';
         for (const b of bubbles) { g.beginPath(); g.arc(b.x * W, colTop + b.y * colH, b.s, 0, 6.28); g.fill(); }
 
         // reel line from Snapper down to the grip
-        g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(fishX, H * 0.04); g.lineTo(fishX, zoneY); g.stroke();
+        g.strokeStyle = 'rgba(30,16,8,.8)'; g.lineWidth = 5; g.beginPath(); g.moveTo(fishX, H * 0.04); g.lineTo(fishX, zoneY); g.stroke();
+        g.strokeStyle = '#f0d9a6'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(fishX, H * 0.04); g.lineTo(fishX, zoneY); g.stroke();
 
         // the grip (catch zone) — green when the fish is inside, orange when not
-        const zc = inZone ? '#5fe08a' : accent;
-        g.fillStyle = hexA(zc, 0.22); g.strokeStyle = hexA(zc, 0.95); g.lineWidth = 3;
+        const zc = inZone ? '#9bd86a' : '#f0a63c';
+        g.fillStyle = hexA(zc, 0.2); g.lineWidth = 9; g.strokeStyle = 'rgba(40,20,8,.85)';
         const zx = W * 0.16, zw = W * 0.6;
-        roundRect(zx, zoneY - zoneH / 2, zw, zoneH, 12); g.fill(); g.stroke();
+        roundRect(zx, zoneY - zoneH / 2, zw, zoneH, 12); g.fill(); g.stroke(); g.lineWidth = 4.5; g.strokeStyle = zc; g.stroke();
         // claw pincers at the grip edges
         g.fillStyle = hexA(zc, 0.95);
         g.beginPath(); g.moveTo(zx, zoneY - zoneH / 2); g.lineTo(zx - 14, zoneY - zoneH / 2 - 8); g.lineTo(zx - 14, zoneY - zoneH / 2 + 10); g.closePath(); g.fill();
@@ -199,21 +206,20 @@ export default {
         drawFish(fishX, fishY, clamp(colH * 0.045, 12, 22), Math.sin(bob * 4) > 0 ? 1 : -1);
 
         // catch + escape meters on the right
-        const bx = W - 26, by = colTop, bh = colH;
-        g.fillStyle = 'rgba(0,0,0,.22)'; roundRect(bx, by, 12, bh, 6); g.fill();
-        g.fillStyle = '#5fe08a'; roundRect(bx, by + bh * (1 - c), 12, bh * c, 6); g.fill();
-        const ex = W - 44;
-        g.fillStyle = 'rgba(0,0,0,.22)'; roundRect(ex, by, 8, bh, 5); g.fill();
-        g.fillStyle = '#ff5a6a'; roundRect(ex, by + bh * (1 - e), 8, bh * e, 5); g.fill();
+        const bx = W - 32, by = colTop, bh = colH;
+        const tube = (x, w) => { g.fillStyle = '#e2b04a'; roundRect(x - 3.5, by - 3.5, w + 7, bh + 7, 10); g.fill(); g.fillStyle = '#0b1213'; roundRect(x - 1, by - 1, w + 2, bh + 2, 8); g.fill(); };
+        tube(bx, 16); g.fillStyle = '#8fd05e'; roundRect(bx, by + bh * (1 - c), 16, bh * c, 7); g.fill();
+        const ex = W - 58;
+        tube(ex, 12); g.fillStyle = '#e2574a'; roundRect(ex, by + bh * (1 - e), 12, bh * e, 6); g.fill();
 
         // Snapper at the surface
         const hr = clamp(Math.min(W, H) * 0.075, 24, 42), hy = H * 0.04 + Math.sin(bob * 5) * 2;
-        if (heroReady) { g.save(); g.translate(fishX, hy); g.drawImage(heroImg, -hr, -hr, hr * 2, hr * 2); g.restore(); }
+        if (heroReady) { g.save(); g.translate(fishX, hy); g.drawImage(heroImg, -hr * 1.5, -hr * 0.6, hr * 3, hr * 3); g.restore(); }
 
         if (msgT > 0) {
           g.globalAlpha = clamp(msgT / 0.9, 0, 1);
-          g.fillStyle = '#fff'; g.font = `700 ${Math.round(H * 0.045)}px system-ui, sans-serif`;
-          g.textAlign = 'center'; g.fillText(msg, W * 0.46, H * 0.5); g.globalAlpha = 1; g.textAlign = 'start';
+          g.font = `${Math.round(H * 0.06)}px Rakkas, serif`; g.textAlign = 'center'; g.lineWidth = 8; g.lineJoin = 'round';
+          g.strokeStyle = '#55140e'; g.strokeText(msg, W * 0.46, H * 0.5); g.fillStyle = '#fbeed6'; g.fillText(msg, W * 0.46, H * 0.5); g.globalAlpha = 1; g.textAlign = 'start';
         }
         if (flash > 0) { g.fillStyle = hexA('#ff3b3b', flash * 0.3); g.fillRect(-30, -30, W + 60, H + 60); }
         g.restore();

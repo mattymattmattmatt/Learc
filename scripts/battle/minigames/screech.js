@@ -7,6 +7,7 @@
    crystals fall faster. Let one reach the bottom and it bonks a feather; lose
    all three and you're out. (Canvas-rendered; ctx.difficulty scales the storm.) */
 import { clamp, rand, loop, sfx, buzz, petImg, S } from '../util.js';
+import { drawIcon, img } from '../art.js';
 
 export default {
   id: 'screech', name: 'Sonic Screech', icon: '🔊',
@@ -38,7 +39,7 @@ export default {
             <span class="sc-prog">🔊 <b id="cnt">0</b>/${goal}</span>
           </div>
           <button class="sc-quit" id="quit">✕</button>
-          <div class="dg-hint">Tap above the crystals 💎 — blast them before they land</div>
+          <div class="dg-hint">Tap just above the crystals to blast them before they land</div>
         </div>`;
       const wrap = area.querySelector('.sc-wrap');
       const cv = area.querySelector('#cv'), g = cv.getContext('2d');
@@ -65,7 +66,6 @@ export default {
       const missiles = [];   // {x,y,tx,ty,vx,vy,dist,traveled,boom}
       const blasts = [];     // {x,y,r,max,done}
       const shards = [];     // {x,y,vx,vy,life,rot,c}
-      const clouds = Array.from({ length: 4 }, () => ({ x: rand(0, 1), y: rand(0.06, 0.5), s: rand(0.55, 1.15), v: rand(0.012, 0.03) }));
 
       const sizeMin = () => heroR * 0.55, sizeMax = () => heroR * 1.12;
       let shattered = 0, bob = 0, pulse = 0, hurt = 0, shake = 0;
@@ -174,9 +174,8 @@ export default {
         }
         if (done) return false;
 
-        // 5) update shards / clouds, then cull
+        // 5) update shards, then cull
         for (const s of shards) { s.life += dt; s.vy += 150 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += 7 * dt; }
-        for (const cl of clouds) { cl.x -= cl.v * dt; if (cl.x < -0.25) { cl.x = 1.25; cl.y = rand(0.06, 0.5); } }
         for (let i = crystals.length - 1; i >= 0; i--) if (crystals[i].dead) crystals.splice(i, 1);
         for (let i = missiles.length - 1; i >= 0; i--) if (missiles[i].boom) missiles.splice(i, 1);
         for (let i = blasts.length - 1; i >= 0; i--) if (blasts[i].done) blasts.splice(i, 1);
@@ -192,13 +191,15 @@ export default {
         const r = parseInt(n.slice(0, 2), 16), gg = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
         return `rgba(${r},${gg},${b},${a})`;
       };
-      function drawCloud(x, y, s) {
-        g.beginPath();
-        g.arc(x, y, s * 0.6, 0, 6.28); g.arc(x + s * 0.7, y + s * 0.08, s * 0.5, 0, 6.28);
-        g.arc(x - s * 0.7, y + s * 0.1, s * 0.45, 0, 6.28); g.arc(x, y + s * 0.28, s * 0.55, 0, 6.28);
-        g.fill();
+      // the painted sky, cropped to cover whatever shape the field is
+      const sky = () => img(`assets/art/plates/sky_${W > H ? 'l' : 'p'}.webp`);
+      function drawCover(i) {
+        if (!i.naturalWidth) { g.fillStyle = '#8fb4c9'; g.fillRect(-30, -30, W + 60, H + 60); return; }
+        const k = Math.max((W + 20) / i.naturalWidth, (H + 20) / i.naturalHeight), w = i.naturalWidth * k, h = i.naturalHeight * k;
+        g.drawImage(i, (W - w) / 2, H + 10 - h, w, h);
       }
       function drawCrystal(c) {
+        if (drawIcon(g, 'gem', c.x, c.y, c.size * 1.5, c.rot)) return;
         g.save(); g.translate(c.x, c.y); g.rotate(c.rot);
         const s = c.size * 0.5;
         g.fillStyle = hexA('#7fe3ff', 0.94); g.strokeStyle = '#ffffff'; g.lineWidth = 2;
@@ -212,20 +213,19 @@ export default {
       function drawHero() {
         const y = heroY + Math.sin(bob * 6) * 3, r = heroR * (1 + pulse * 0.14);
         if (pulse > 0) { g.strokeStyle = hexA(accent, pulse * 0.6); g.lineWidth = 3; g.beginPath(); g.arc(heroX, y, r + 7, 0, 6.28); g.stroke(); }
-        if (heroReady) { g.save(); g.translate(heroX, y); g.drawImage(heroImg, -r, -r, r * 2, r * 2); g.restore(); }
+        if (heroReady) { g.save(); g.translate(heroX, y); g.drawImage(heroImg, -r * 1.5, -r * 1.7, r * 3, r * 3); g.restore(); }
         else { g.fillStyle = accent; g.beginPath(); g.arc(heroX, y, r, 0, 6.28); g.fill(); }
       }
       function draw() {
         g.save();
         if (shake > 0) { const m = shake * 7; g.translate(rand(-m, m), rand(-m, m)); }
+        drawCover(sky());
         const grd = g.createLinearGradient(0, 0, 0, H);
-        grd.addColorStop(0, '#bdeaff'); grd.addColorStop(0.58, '#e9f6ff'); grd.addColorStop(1, '#fff4d4');
+        grd.addColorStop(0, 'rgba(14,34,54,.42)'); grd.addColorStop(0.5, 'rgba(14,34,54,.12)'); grd.addColorStop(1, 'rgba(14,20,30,.5)');
         g.fillStyle = grd; g.fillRect(-30, -30, W + 60, H + 60);
-        g.fillStyle = 'rgba(255,255,255,.7)';
-        for (const cl of clouds) drawCloud(cl.x * W, cl.y * H, 42 * cl.s);
-        // ground glow line (the danger zone)
-        g.strokeStyle = hexA('#ff8aa0', 0.5); g.lineWidth = 2; g.setLineDash([10, 8]);
-        g.beginPath(); g.moveTo(0, groundY); g.lineTo(W, groundY); g.stroke(); g.setLineDash([]);
+        // the danger line: a lacquered rope along the ground
+        g.lineWidth = 7; g.strokeStyle = 'rgba(40,12,6,.75)'; g.beginPath(); g.moveTo(-10, groundY + 2); g.lineTo(W + 10, groundY + 2); g.stroke();
+        g.lineWidth = 4; g.strokeStyle = '#d14a3a'; g.setLineDash([16, 7]); g.beginPath(); g.moveTo(-10, groundY); g.lineTo(W + 10, groundY); g.stroke(); g.setLineDash([]);
         // missile trails
         const oy = launchY();
         for (const m of missiles) {

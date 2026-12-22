@@ -4,6 +4,7 @@
    The champion's entrance roar plays as the model appears. */
 
 import { el, sfx, S, buzz } from './util.js';
+import { cutout } from './art.js';
 
 let opening = false;   // guard against double-taps while three.js loads
 
@@ -16,14 +17,14 @@ export async function openModelViewer(info, url) {
     </div>
     <div class="mv-stage">
       <div class="mv-loading" id="mvload">
-        <img class="mv-poster" src="assets/img/characters/${encodeURIComponent(info.img)}" alt="">
+        <img class="mv-poster" src="${cutout(info.id)}" alt="">
         <div class="mv-bar"><div class="mv-fill"></div></div>
         <div class="mv-pct">Summoning… 0%</div>
       </div>
     </div>
     <div class="mv-foot">
-      <button class="btn btn-2 mv-roar">🔊 Roar</button>
-      <span class="mv-hint">drag to spin · pinch or scroll to zoom</span>
+      <button class="btn btn-2 mv-roar">Roar</button>
+      <span class="mv-hint">Drag to spin, pinch or scroll to zoom</span>
     </div>`);
   document.body.appendChild(overlay);
   requestAnimationFrame(() => overlay.classList.add('in'));
@@ -126,7 +127,7 @@ export async function openModelViewer(info, url) {
   } catch (err) {
     console.warn('[viewer] could not load model', err);
     if (alive) {
-      pctEl.textContent = 'Hmm — this model refused to appear. Try again!';
+      pctEl.textContent = 'This model couldn’t load. Close it and try again.';
       fillEl.style.width = '0%';
     }
   }

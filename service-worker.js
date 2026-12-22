@@ -4,12 +4,13 @@
    audio) is cache-first with a background refresh. Bump CACHE on breaking
    changes to flush old caches. */
 
-const CACHE = 'botr-v21';
+const CACHE = 'botr-v22';
 
 const CORE = [
   './',
   'index.html',
-  'styles/battle.css',
+  'styles/realm.css',
+  'styles/games.css',
   'manifest.webmanifest',
   'assets/img/icons/favicon.png',
   'assets/img/icons/icon-192.png',
@@ -25,6 +26,9 @@ const CORE = [
   'scripts/battle/meta.js',
   'scripts/battle/collection.js',
   'scripts/battle/viewer.js',
+  'scripts/battle/art.js',
+  'scripts/battle/stage3d.js',
+  'scripts/battle/mapdata.js',
   'scripts/vendor/three.module.min.js',
   'scripts/vendor/three.core.min.js',
   'scripts/vendor/loaders/GLTFLoader.js',
@@ -68,7 +72,170 @@ const CORE = [
   'scripts/battle/minigames/pitchwail.js',
   'scripts/battle/minigames/cloudrun.js',
   'scripts/battle/minigames/screech.js',
-  'scripts/battle/minigames/reelin.js'
+  'scripts/battle/minigames/reelin.js',
+  // the look: fonts, interface kit, icons, creature tokens, game textures.
+  // Backdrops and 3D models are cached as they are first seen.
+  'assets/art/creatures/s/bo.webp',
+  'assets/art/creatures/s/chocker.webp',
+  'assets/art/creatures/s/chomper.webp',
+  'assets/art/creatures/s/chunky.webp',
+  'assets/art/creatures/s/cliggy.webp',
+  'assets/art/creatures/s/clubbo.webp',
+  'assets/art/creatures/s/creeper.webp',
+  'assets/art/creatures/s/demonder.webp',
+  'assets/art/creatures/s/diver.webp',
+  'assets/art/creatures/s/fertle.webp',
+  'assets/art/creatures/s/fixie.webp',
+  'assets/art/creatures/s/flick.webp',
+  'assets/art/creatures/s/fygar.webp',
+  'assets/art/creatures/s/gus.webp',
+  'assets/art/creatures/s/kingglob.webp',
+  'assets/art/creatures/s/minyar.webp',
+  'assets/art/creatures/s/peetaheater.webp',
+  'assets/art/creatures/s/rodgerdodger.webp',
+  'assets/art/creatures/s/sixter.webp',
+  'assets/art/creatures/s/skyjumper.webp',
+  'assets/art/creatures/s/snapper.webp',
+  'assets/art/creatures/s/stinger.webp',
+  'assets/art/creatures/s/swack.webp',
+  'assets/art/creatures/s/waterwolf.webp',
+  'assets/art/creatures/s/whipper.webp',
+  'assets/art/creatures/s/yellogen.webp',
+  'assets/art/creatures/s/yelp.webp',
+  'assets/art/creatures/s/zappo.webp',
+  'assets/art/icons/anger.webp',
+  'assets/art/icons/arrow-up.webp',
+  'assets/art/icons/basket.webp',
+  'assets/art/icons/beachpalm.webp',
+  'assets/art/icons/bell.webp',
+  'assets/art/icons/bolt.webp',
+  'assets/art/icons/bomb.webp',
+  'assets/art/icons/book.webp',
+  'assets/art/icons/boom.webp',
+  'assets/art/icons/boot.webp',
+  'assets/art/icons/brain.webp',
+  'assets/art/icons/brick.webp',
+  'assets/art/icons/check.webp',
+  'assets/art/icons/chest-open.webp',
+  'assets/art/icons/chest.webp',
+  'assets/art/icons/claw.webp',
+  'assets/art/icons/comet.webp',
+  'assets/art/icons/crab.webp',
+  'assets/art/icons/croc.webp',
+  'assets/art/icons/cross.webp',
+  'assets/art/icons/crosshair.webp',
+  'assets/art/icons/crown.webp',
+  'assets/art/icons/dagger.webp',
+  'assets/art/icons/dizzy.webp',
+  'assets/art/icons/dot.webp',
+  'assets/art/icons/drop.webp',
+  'assets/art/icons/egg.webp',
+  'assets/art/icons/eye-shut.webp',
+  'assets/art/icons/eye.webp',
+  'assets/art/icons/fang.webp',
+  'assets/art/icons/feather.webp',
+  'assets/art/icons/finish.webp',
+  'assets/art/icons/fire.webp',
+  'assets/art/icons/fish1.webp',
+  'assets/art/icons/fish2.webp',
+  'assets/art/icons/fish3.webp',
+  'assets/art/icons/gem.webp',
+  'assets/art/icons/glove.webp',
+  'assets/art/icons/handshake.webp',
+  'assets/art/icons/heart-empty.webp',
+  'assets/art/icons/heart.webp',
+  'assets/art/icons/kite.webp',
+  'assets/art/icons/knot.webp',
+  'assets/art/icons/lock.webp',
+  'assets/art/icons/log.webp',
+  'assets/art/icons/lute.webp',
+  'assets/art/icons/map.webp',
+  'assets/art/icons/mask.webp',
+  'assets/art/icons/medal-bronze.webp',
+  'assets/art/icons/medal-gold.webp',
+  'assets/art/icons/medal-silver.webp',
+  'assets/art/icons/medal.webp',
+  'assets/art/icons/moon.webp',
+  'assets/art/icons/mountain.webp',
+  'assets/art/icons/mute.webp',
+  'assets/art/icons/note.webp',
+  'assets/art/icons/orb.webp',
+  'assets/art/icons/paddle.webp',
+  'assets/art/icons/pip-empty.webp',
+  'assets/art/icons/pip.webp',
+  'assets/art/icons/power.webp',
+  'assets/art/icons/puck.webp',
+  'assets/art/icons/rainbow.webp',
+  'assets/art/icons/rock.webp',
+  'assets/art/icons/rod.webp',
+  'assets/art/icons/rune-bolt.webp',
+  'assets/art/icons/rune-fire.webp',
+  'assets/art/icons/rune-leaf.webp',
+  'assets/art/icons/rune-water.webp',
+  'assets/art/icons/search.webp',
+  'assets/art/icons/share.webp',
+  'assets/art/icons/shield.webp',
+  'assets/art/icons/skull.webp',
+  'assets/art/icons/slab.webp',
+  'assets/art/icons/slingshot.webp',
+  'assets/art/icons/snake.webp',
+  'assets/art/icons/snow.webp',
+  'assets/art/icons/sound.webp',
+  'assets/art/icons/sparkle.webp',
+  'assets/art/icons/star-empty.webp',
+  'assets/art/icons/star.webp',
+  'assets/art/icons/steam.webp',
+  'assets/art/icons/stick.webp',
+  'assets/art/icons/sting.webp',
+  'assets/art/icons/stop.webp',
+  'assets/art/icons/swirl.webp',
+  'assets/art/icons/swords.webp',
+  'assets/art/icons/target.webp',
+  'assets/art/icons/teddy.webp',
+  'assets/art/icons/ticket.webp',
+  'assets/art/icons/tree.webp',
+  'assets/art/icons/trident.webp',
+  'assets/art/icons/trike.webp',
+  'assets/art/icons/trophy.webp',
+  'assets/art/icons/twister.webp',
+  'assets/art/icons/vine.webp',
+  'assets/art/icons/warn.webp',
+  'assets/art/icons/wave.webp',
+  'assets/art/icons/wind.webp',
+  'assets/art/icons/yoyo.webp',
+  'assets/art/tex/bark.webp',
+  'assets/art/tex/block.webp',
+  'assets/art/tex/grass.webp',
+  'assets/art/tex/ice.webp',
+  'assets/art/tex/lava.webp',
+  'assets/art/tex/sand.webp',
+  'assets/art/tex/stone.webp',
+  'assets/art/tex/teak.webp',
+  'assets/art/tex/water.webp',
+  'assets/art/ui/bar.webp',
+  'assets/art/ui/btn-gold-down.webp',
+  'assets/art/ui/btn-gold.webp',
+  'assets/art/ui/btn-red-down.webp',
+  'assets/art/ui/btn-red.webp',
+  'assets/art/ui/btn-round.webp',
+  'assets/art/ui/btn-teal-down.webp',
+  'assets/art/ui/btn-teal.webp',
+  'assets/art/ui/card-on.webp',
+  'assets/art/ui/card-paper.webp',
+  'assets/art/ui/card.webp',
+  'assets/art/ui/divider.webp',
+  'assets/art/ui/logo.webp',
+  'assets/art/ui/panel-dark.webp',
+  'assets/art/ui/panel-paper.webp',
+  'assets/art/ui/ribbon.webp',
+  'assets/art/ui/ring-gold.webp',
+  'assets/art/ui/ring-iron.webp',
+  'assets/art/ui/ring-king.webp',
+  'assets/fonts/AlegreyaSans-Bold.woff2',
+  'assets/fonts/AlegreyaSans-ExtraBold.woff2',
+  'assets/fonts/AlegreyaSans-Medium.woff2',
+  'assets/fonts/AlegreyaSansSC-ExtraBold.woff2',
+  'assets/fonts/Rakkas-Regular.woff2'
 ];
 
 /* the app shell: anything that defines game logic or layout */
@@ -92,28 +259,11 @@ self.addEventListener('activate', e => {
   );
 });
 
-/* the display fonts come from Google Fonts — cache them so an installed
-   game keeps its look offline (opaque responses are fine to cache) */
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) {
-    if (FONT_HOSTS.includes(url.hostname)) {
-      e.respondWith(caches.open(CACHE).then(async c => {
-        const hit = await c.match(req);
-        if (hit) return hit;
-        try {
-          const res = await fetch(req);
-          if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone());
-          return res;
-        } catch { return Response.error(); }
-      }));
-    }
-    return;   // Firebase & co → straight to network
-  }
+  if (url.origin !== location.origin) return;   // Firebase & co → straight to network
 
   e.respondWith(caches.open(CACHE).then(async c => {
     if (isShell(url)) {
