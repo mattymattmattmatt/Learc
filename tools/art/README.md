@@ -33,8 +33,10 @@ The land scenes need about 4 GB of memory each. After changing any art, run
 
 ## 3D duel sets and props
 
-- `scenes.py -- landcourt|kingcourt p|l` renders a set from the fighters' camera. `court_camera()` must match `VIEW` in
+- `scenes.py -- landcourt|kingcourt|seacourt|skycourt p|l` renders a set from the fighters' camera. `court_camera()` must match `VIEW` in
   `scripts/battle/arena3d.js`, which projects the plate back on to a floor and a back wall. Save as
-  `assets/art/plates/court-<land|king>_<p|l>.webp`.
+  `assets/art/plates/court-<land|king|sea|sky>_<p|l>.webp`.
 - `props.py` models the boulder, ember, stone fangs, armour plate, crown, gem and pillar and bakes them to one atlas;
-  `props.mjs` compresses the result to `assets/art/models/props.glb`.
+  `props.mjs` compresses the result to `assets/art/models/props.glb`. Add `props2` to either command for the second set
+  (egg, bomb, log, slab, curling stone, rune stone, disc, pearl, coil, arrow, hoop, tile, trike, gong, slingshot,
+  obelisk, hook), which ships as `props2.glb`.

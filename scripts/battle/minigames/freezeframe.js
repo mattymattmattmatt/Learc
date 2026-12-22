@@ -6,7 +6,7 @@ import { rand, S } from '../util.js';
 import { duel, rig, GOLD, RED } from './live.js';
 import flat from './flat/freezeframe.js';
 
-const build = rig({ id: 'freezeframe', set: 'sea', foe: 3.8, hero: 1.8, bar: d => d <= 5 ? 3 : 4 }, G => {
+const build = rig({ id: 'freezeframe', set: 'sea', foe: 3.8, hero: 1.8, bar: d => d <= 5 ? 4 : 5 }, G => {
   const { A, H, hero, foe } = G, Z1 = -1.9, FZ = -4.2, X = Math.min(1.2, A.bounds(G.HZ) * .45); let hold = false, v = 0, look = 'away', fan = null, steps = 0, brave = 0; G.set(foe, 0, FZ); foe.lock = true; hero.lock = true; hero.lookAt(0, FZ);
   A.jump({ x: -4, y: -6, z: -5.4, ly: .8 }); A.cam({ y: -2.8, z: -1.8, ly: .4 }, 1.6); const away = () => { foe.face = Math.PI; }, toward = () => { foe.face = 0; };
   async function watch() {

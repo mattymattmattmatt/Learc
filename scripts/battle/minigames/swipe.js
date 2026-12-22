@@ -7,7 +7,7 @@ import { duel, rig, GOLD } from './live.js';
 import flat from './flat/swipe.js';
 
 const HUE = [0xffb01a, 0x35c46a, 0x2f9cff, 0xff4a30], DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]];     // up right down left
-const build = rig({ id: 'swipe', set: 'sky', foe: 3.4, hero: 1.8, bar: (d, k) => 10 + Math.round(6 * k) }, G => {
+const build = rig({ id: 'swipe', set: 'sky', foe: 3.4, hero: 1.8, bar: (d, k) => 15 + Math.round(8 * k) }, G => {
   const { A, H, hero, foe } = G, shots = [], ZH = G.HZ - .9; let next = .5, sx = 0, sy = 0, used = false, streak = 0, told = 0, n = 0; G.set(foe, 0, -4.8, 1.2); foe.lock = true; hero.lock = true; A.jump({ x: 3.8, y: -5.6, z: -5, ly: 1.2 }); A.cam({ y: -3.4, z: -1.8, ly: .7 }, 1.6);
   function fire() { n++; const lie = G.d > 4 && n > 5 && Math.random() < .16 + .2 * G.k, dir = rand(4) | 0, want = lie ? (dir + 2) % 4 : dir, T = G.mix(1.75, 1.0) * (n < 4 ? 1.2 : 1), a = foe.at, c = lie ? 0x9a48ff : HUE[dir], p = A.prop('arrow', { s: .1, tint: c, rim: c, rimK: 1 }); p.rotation.z = -dir * Math.PI / 2; foe.play('spit', 1.6); S.shoot(); shots.push({ p, dir, want, lie, c, t: 0, T, a: { x: a.x, y: a.y, z: a.z + .9 }, b: { x: rand(-.25, .25), y: 1.45, z: ZH } }); if (lie && told < 2) { told++; H.tip('Violet lies: swipe the other way'); } }
   function swipe(dir) {

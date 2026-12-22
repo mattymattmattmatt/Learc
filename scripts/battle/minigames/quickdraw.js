@@ -28,7 +28,7 @@ const build = rig({ id: 'quickdraw', set: 'land', foe: 2.7, hero: 1.8, bar: (d, 
     G.state = 'busy'; H.tip(''); const q = (A.time - t0) / T, crit = q < .5; trio.forEach(b => { if (b !== a) { ghosts(b, 6); b.g.visible = false; } }); S.swipe(); hero.play('lunge', 2); await G.leap(hero, a.x * .9, a.z + 1.7, .12, .5); if (a !== foe) { foe.x = a.x; foe.g.visible = true; a.g.visible = false; const s = at[trio.indexOf(a)]; at[trio.indexOf(a)] = at[0]; at[0] = s; }
     A.emit({ k: 'slash', x: foe.x, y: 1.2, z: foe.z + 1, s: 1.8, s1: 1.4, life: .22, c: 0xfff0c0, r: rand(-.8, .8) }); if (G.score(crit ? 2 : 1, { text: crit ? 'Lightning!' : 'Hit!', big: crit ? 1.5 : 1.05 })) return; if (crit) S.combo(); await G.pass(.18); await G.leap(hero, 0, G.HZ, .24, .9); gold = null; G.state = 'done';
   }
-  return { run: rounds, over() { A.extra.forEach(a => { a.g.visible = false; }); }, api: { answer }, s: () => ({ gold: gold ? trio.indexOf(gold) : -1, since: A.time - t0, T }),
+  return { run: rounds, over() { A.extra.forEach(a => { a.g.visible = false; }); }, api: { answer }, s: () => ({ gold: gold ? trio.indexOf(gold) : -1, since: A.time - t0, T, trio }),
     input: { down(e) { const x = e.clientX; let b = 0, m = 1e9; trio.forEach((a, i) => { const q = Math.abs(A.toScreen(a.at).x + A.root.getBoundingClientRect().left - x); if (q < m) { m = q; b = i; } }); answer(b); },
       keys(k, on) { if (!on) return; const n = { ArrowLeft: 0, a: 0, ArrowUp: 1, ' ': 1, w: 1, ArrowDown: 1, ArrowRight: 2, d: 2 }[k]; if (n != null) answer(at.indexOf(n)); } } };
 });

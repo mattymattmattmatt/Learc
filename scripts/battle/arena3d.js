@@ -68,7 +68,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   const setM = new THREE.ShaderMaterial({ uniforms: setU, toneMapped: false, depthWrite: false,      // so the paving never slices a flame in half
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: SST + `uniform sampler2D uMap; uniform mat4 uVP; uniform vec4 uP[${N}]; uniform vec3 uC[${N}]; uniform float uDim, uGloom; uniform vec3 uTint, uEye; varying vec3 w;
-      void main(){ vec4 c = uVP * vec4(w,1.); vec3 k = texture2D(uMap, clamp(c.xy / c.w * .5 + .5, .001, .999)).rgb; vec3 l = uTint * uDim;
+      void main(){ vec4 c = uVP * vec4(w,1.); vec2 q = c.xy / c.w * .5 + .5; q = 1. - abs(1. - abs(q)); vec3 k = texture2D(uMap, clamp(q, .001, .999)).rgb; vec3 l = uTint * uDim;
         for (int i = 0; i < ${N}; i++) { float d = distance(w, uP[i].xyz) / uP[i].w; l += uC[i] / (1. + d * d * 6.) * sst(1.6, .2, d); }
         l *= mix(1., .035 + 1.15 * sst(4.6, .8, distance(w, uEye)), uGloom);
         gl_FragColor = vec4(k * l, 1.);
@@ -286,8 +286,9 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     aimCam(); for (const k in cur) cur[k] = ease(cur[k], want[k], camK, raw); shake = Math.max(0, shake - raw * 1.9);
   }
   function aimCam() {
-    const s = shake * shake * .55, t = performance.now() / 1000; cam.position.set(V.pos[0] + cur.x + s * Math.sin(t * 71), V.pos[1] + cur.y + s * Math.sin(t * 83 + 1), V.pos[2] + cur.z);
-    cam.lookAt(V.at[0] + cur.lx + s * Math.sin(t * 61), V.at[1] + cur.ly + s * Math.cos(t * 67), V.at[2] + cur.lz); cam.fov = Math.atan(half / cur.zoom) * 360 / Math.PI; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const f = vk === 'l' ? .62 : 1, g = vk === 'l' ? .5 : 1;            // the wide plate has less to spare above and below
+    const s = shake * shake * .55, t = performance.now() / 1000; cam.position.set(V.pos[0] + cur.x * f + s * Math.sin(t * 71), V.pos[1] + cur.y * f + s * Math.sin(t * 83 + 1), V.pos[2] + cur.z);
+    cam.lookAt(V.at[0] + cur.lx + s * Math.sin(t * 61), V.at[1] + cur.ly * g + s * Math.cos(t * 67), V.at[2] + cur.lz); cam.fov = Math.atan(half / cur.zoom) * 360 / Math.PI; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   function render() {
     for (let i = poolN; i < N; i++) pools[i].c.set(0, 0, 0);

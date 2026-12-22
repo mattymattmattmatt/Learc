@@ -88,7 +88,7 @@ export const BATTLES = {
   fixie:       { game: 'iceslide',    proj: '❄️', color: '#9fe8ff', act: 'Ice Curling' },
   chunky:      { game: 'tugofwar',    proj: '🌿', color: '#5fd47a', act: 'Vine Yank' },  // owns Tug of War
   skyjumper:   { game: 'charge',      proj: '⬆️', color: '#c08bff', act: 'Sky Leap' },
-  cliggy:      { game: 'catch',       proj: '🥚', color: '#ffd23f', act: 'Egg Bombardment', howto: 'Drag left & right to CATCH the falling eggs 🥚. Avoid the bombs 💣!' },
+  cliggy:      { game: 'catch',       proj: '🥚', color: '#ffd23f', act: 'Egg Bombardment' },
   // ── Sea ──
   peeta_heater:{ game: 'hotfloor',    proj: '♨️', color: '#ff8a4a', act: 'Scalding Floor' },
   snapper:     { game: 'reelin',      proj: '🎣', color: '#ff7a5a', act: 'Reel It In' },

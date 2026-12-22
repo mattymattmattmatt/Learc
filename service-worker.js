@@ -4,7 +4,7 @@
    audio) is cache-first with a background refresh. Bump CACHE on breaking
    changes to flush old caches. */
 
-const CACHE = 'botr-v23';
+const CACHE = 'botr-v24';
 
 const CORE = [
   './',
@@ -44,6 +44,31 @@ const CORE = [
   'scripts/battle/minigames/flat/dodge.js',
   'scripts/battle/minigames/flat/powerstrike.js',
   'scripts/battle/minigames/flat/bossduel.js',
+  'scripts/battle/minigames/flat/balance.js',
+  'scripts/battle/minigames/flat/blitz.js',
+  'scripts/battle/minigames/flat/catch.js',
+  'scripts/battle/minigames/flat/charge.js',
+  'scripts/battle/minigames/flat/divedodge.js',
+  'scripts/battle/minigames/flat/freezeframe.js',
+  'scripts/battle/minigames/flat/glider.js',
+  'scripts/battle/minigames/flat/hotfloor.js',
+  'scripts/battle/minigames/flat/iceslide.js',
+  'scripts/battle/minigames/flat/memory.js',
+  'scripts/battle/minigames/flat/paddle.js',
+  'scripts/battle/minigames/flat/pedalrace.js',
+  'scripts/battle/minigames/flat/quickdraw.js',
+  'scripts/battle/minigames/flat/reelin.js',
+  'scripts/battle/minigames/flat/rhythm.js',
+  'scripts/battle/minigames/flat/ropejump.js',
+  'scripts/battle/minigames/flat/screech.js',
+  'scripts/battle/minigames/flat/sharpshooter.js',
+  'scripts/battle/minigames/flat/slabgap.js',
+  'scripts/battle/minigames/flat/slingshot.js',
+  'scripts/battle/minigames/flat/snaketrail.js',
+  'scripts/battle/minigames/flat/swipe.js',
+  'scripts/battle/minigames/flat/trace.js',
+  'scripts/battle/minigames/flat/tugofwar.js',
+  'scripts/battle/minigames/flat/unwind.js',
   'scripts/battle/minigames/quickdraw.js',
   'scripts/battle/minigames/tugofwar.js',
   'scripts/battle/minigames/powerstrike.js',

@@ -4,7 +4,7 @@ import { el, clamp, loop, rand, sfx, buzz, sparkle, floatText, petImg, S } from 
 
 export default {
   id: 'catch', name: 'Star Catch', icon: '🧺',
-  howto: 'Drag left & right to CATCH the falling stars ⭐. Avoid the bombs 💣!',
+  howto: 'Drag left & right to CATCH the falling eggs 🥚. Avoid the bombs 💣!',
 
   play(area, ctx) {
     return new Promise(resolve => {
