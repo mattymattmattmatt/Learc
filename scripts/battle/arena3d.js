@@ -11,7 +11,7 @@
    Rules live in minigames/*.js. Nothing here knows about hearts or winning. */
 import { el, clamp, rand, floatText, petImg } from './util.js';
 import { artName } from './art.js';
-import { core, held, canLive } from './stage3d.js';
+import { revived, core, held, canLive } from './stage3d.js';
 
 /* must match court_camera() in tools/art/scenes.py */
 const VIEW = {
@@ -42,6 +42,7 @@ const NOISE = `float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.
 export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, heroSize = 1.75, extra = [], extraSize = 2.6, more = false }) {
   if (!arenaReady()) return null;
   const c = await core(), { THREE, renderer } = c, V3 = THREE.Vector3;
+  const gone3d = () => renderer.getContext().isContextLost(); if (gone3d()) return null;
   const look = LOOK[set] || LOOK.land, ids = [hero, foe, ...extra].map(p => p.kind === 'glob' ? 'glob' : p.img || p.id || p);
   const kits = more ? ['props', 'props2'] : ['props'], names = [...ids, ...kits].map(artName); names.forEach(n => held.add(n));
   const texL = new THREE.TextureLoader();
@@ -209,7 +210,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     m.traverse(o => { if (!o.isMesh) return; o.material = o.material.clone(); c.animate(o.material, o.geometry, u); const f = o.material.onBeforeCompile; o.material.onBeforeCompile = s => { f(s); patchRim(s, u); }; o.material.customProgramCacheKey = () => 'realm-arena'; o.material.emissiveIntensity = .75; o.frustumCulled = false; o.castShadow = true; mats.push(o.material); });
     const b = new THREE.Box3().setFromObject(m), q = b.getCenter(new V3()), d = b.getSize(new V3()), k = size / Math.max(d.x, d.y, d.z); m.position.set(-q.x, -b.min.y, -q.z);
     const body = new THREE.Group(), g = new THREE.Group(); body.add(m); g.add(body); scene.add(g);
-    const A = { g, body, u, name, size, k, h: d.y * k, r: Math.max(d.x, d.z) * k * .36, x, z, y: 0, vx: 0, vz: 0, face: 0, turn: 0, tx: x, tz: z, speed: 9, sq: 0, sv: 0, ph: 0, crouch: 0, sway: 0, fly: u.move.value === 1 || u.move.value === 2 ? .22 * size / 2 : 0, act: null, ghost: 0, lock: false,
+    const A = { g, body, u, name, size, k, h: d.y * k, r: Math.max(d.x, d.z) * k * .36, x, z, y: 0, vx: 0, vz: 0, face: 0, turn: 0, tx: x, tz: z, speed: 9, sq: 0, sv: 0, ph: 0, crouch: 0, sway: 0, tilt: 0, fly: u.move.value === 1 || u.move.value === 2 ? .22 * size / 2 : 0, act: null, ghost: 0, lock: false,
       play(n, rate = 1) { A.act = { f: ACT[n], t: 0, rate }; }, calmDown() { A.act = null; }, thump(v) { A.sv += v; },
       flash(h, v = .72) { u.flash.value.set(...colOf(h), v); }, rim(h, v = 1) { u.rim.value.set(...colOf(h), v); A.rimK = v; },
       get at() { return new V3(A.x, A.y + A.h * .5, A.z); },
@@ -300,16 +301,19 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   function tick(now) {
     raf = 0; if (closed) return; if (!root.isConnected) return close();
     raf = requestAnimationFrame(tick); if (document.hidden || arena.held) { last = now; return; }
+    // graphics taken away: stand still until they return, or give the fight to the flat game
+    if (gone3d()) { away += Math.min(.25, (now - last) / 1000); last = now; if (away > 4) { tooSlow = true; dead(null); } return; } away = 0;
     if (area.clientWidth !== W || area.clientHeight !== H) layout();
     const gone = now - last; last = now; step(Math.min(.045, gone / 1000)); render();
     // step quality down when frames run long
     if (gone < 400 && ++frames > 6) { ms += (gone - ms) * .08; warm++; if (frames > 34 && ms > 25 && level < DPR.length - 1) { level++; size(); frames = 0; ms = 20; } }
   }
+  let away = 0, dead; arena.dead = new Promise(r => { dead = r; }); const revive = e => { scene.environment = e; }; revived.add(revive);
   /* true when even the lowest quality cannot keep up */
   arena.struggling = () => window.__arena3d !== 'force' && level >= DPR.length - 1 && ms > 42;
   arena.giveUp = () => { tooSlow = true; close(); root.remove(); };
   function close() {
-    if (closed) return; closed = true; cancelAnimationFrame(raf); ro.disconnect();
+    if (closed) return; closed = true; revived.delete(revive); cancelAnimationFrame(raf); ro.disconnect();
     if (root.isConnected) { try { render(); const k = el('canvas', 'a3-cv'); k.style.animation = 'none'; k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); cv.replaceWith(k); } catch { cv.remove(); } } else cv.remove();
     cv.className = ''; renderer.shadowMap.enabled = false; names.forEach(n => held.delete(n)); jobs.length = 0;
     key.shadow.map && key.shadow.map.dispose(); mats.forEach(m => m.dispose()); marks.forEach(m => m.mesh.material.dispose()); Object.values(protoM).forEach(m => m.dispose()); Object.values(plates).forEach(t => t.dispose());

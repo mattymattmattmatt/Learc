@@ -29,13 +29,18 @@ async function boot() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
   renderer.setClearColor(0, 0);
-  const pm = new THREE.PMREMGenerator(renderer); env = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
+  const bake = () => { const pm = new THREE.PMREMGenerator(renderer); env = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); };
+  bake();
+  /* a phone may take the graphics away for a moment (another app, low memory):
+     three.js rebuilds everything it was given except the baked surroundings */
+  renderer.domElement.addEventListener('webglcontextrestored', () => { bake(); slots.forEach(s => { if (s.scene) s.scene.environment = env; }); revived.forEach(f => f(env)); });
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   T = { THREE, loader };
   return T;
 }
 
 /* the duel arena (arena3d.js) borrows the renderer, the models and the breathing */
+export const revived = new Set();           // told when lost graphics come back
 export const held = new Set();              // models a duel is using: never evicted
 export const canLive = () => !dead && !thrifty;
 export async function core() { const t = await boot(); return { ...t, renderer, env, load, animate, MOVE, calm, shadowTex }; }

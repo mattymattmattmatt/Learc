@@ -24,7 +24,8 @@ export function duel({ id, name, icon, howto, star3, cast, build, flat, more }) 
       if (!set && !(await this.prepare(area, ctx))) return flat.play(area, ctx);
       const g = set; set = null;
       if (g.arena.struggling()) { g.arena.giveUp(); area.innerHTML = ''; return flat.play(area, ctx); }
-      const res = await g.fight(); g.arena.close(); return res;
+      const res = await Promise.race([g.fight(), g.arena.dead]); if (!res) { g.arena.giveUp(); area.innerHTML = ''; return flat.play(area, ctx); }
+      g.arena.close(); return res;
     }
   };
 }
