@@ -52,7 +52,7 @@ to the creature that uses it.
 ## The microgames
 
 All are played live in one of four 3D arenas (jungle temple, sunken temple, sky temple, throne room), with the
-same rules, timings and star goals as the original flat versions in `minigames/flat/`. Those flat versions still run
+same rules, timings and star goals as the flat versions in `minigames/flat/`. Those flat versions still run
 where 3D is not available. When you change a rule, change it in both files.
 
 | Game | Against | How it plays |
@@ -61,8 +61,8 @@ where 3D is not available. When you change a rule, change it in both files.
 | 🪢 **Tug of War** | Chunky | tap as fast as you can to keep the vine on your side |
 | 🔋 **Charge Shot** | Skyjumper | hold to charge, release inside the golden band |
 | 🧺 **Star Catch** | Cliggy | drag to catch the falling eggs, avoid the bombs |
-| 🪵 **Log Roll** | Waterwolf | tap left and right to stay on the log |
-| 🥌 **Ice Curling** | Fixie | drag back and let go to stop on the bullseye |
+| 🪵 **Log Roll** | Waterwolf | he spins the log under you: tap left and right to run back to the top |
+| 🥌 **Ice Curling** | Fixie | a rink from left to right: drag back anywhere and let go to stop on the bullseye |
 | 🎯 **Power Strike** | Chomper | stop the slider in the green zone |
 | 🌀 **Dodge!** | Fertle | drag to dodge until the time runs out |
 | 🔥 **Hot Floor** | Peeta Heater | hop to a cool tile before yours bursts into flame |

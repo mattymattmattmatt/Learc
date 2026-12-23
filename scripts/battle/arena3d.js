@@ -80,7 +80,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 40), setM); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 7);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(120, 60), setM); wall.position.set(0, 30, -13); floor.renderOrder = wall.renderOrder = -10;
   const catcher = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), new THREE.ShadowMaterial({ opacity: look.shade, color: 0x0a0503, depthWrite: false })); catcher.rotation.x = -Math.PI / 2; catcher.position.set(0, .012, -3); catcher.receiveShadow = true; catcher.renderOrder = -9;
-  scene.add(floor, wall, catcher);
+  scene.add(floor, wall, catcher); cam.layers.enable(1); floor.layers.set(1); catcher.layers.set(1);      // layer 1: what lies on the ground, which a mirror leaves out
 
   /* ── particles: one draw call for every flame, spark, ring and puff ── */
   const MAX = 640, P = []; const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
@@ -150,7 +150,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     const m = pm.clone(), h = colOf(o.c ?? 0xff4a24); m.uniforms.uC.value.set(...h); if (o.gap != null) { m.uniforms.uGap.value = o.gap; m.uniforms.uGapW.value = o.gapW; }
     const mesh = new THREE.Mesh(markG, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(o.x || 0, .03 + marks.length % 7 * .003, o.z || 0); mesh.renderOrder = kindN === 'scorch' || kindN === 'slick' ? -8 : -7;
     if (kindN === 'lane') { mesh.scale.set(o.w, o.len, 1); mesh.rotation.z = o.rot || 0; m.uniforms.uAsp.value = o.w; } else mesh.scale.setScalar((o.r || 1) * 2);
-    scene.add(mesh); const k = { mesh, u: m.uniforms, t: 0, life: o.life ?? 1, in: o.in ?? .12, out: o.out ?? .15, a: o.a ?? 1, hold: o.hold, set r(v) { mesh.scale.setScalar(v * 2); }, kill() { k.dead = true; } };
+    mesh.layers.set(1); scene.add(mesh); const k = { mesh, u: m.uniforms, t: 0, life: o.life ?? 1, in: o.in ?? .12, out: o.out ?? .15, a: o.a ?? 1, hold: o.hold, set r(v) { mesh.scale.setScalar(v * 2); }, kill() { k.dead = true; } };
     marks.push(k); return k;
   }
 
@@ -160,25 +160,46 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   const V4 = () => ({ value: new THREE.Vector4(0, 0, 0, 0) }), mats = [];
   function prop(name, o = {}) { const u = { rim: V4(), flash: V4() }, m = rimmed(kit[name].material.clone(), u); mats.push(m); if (o.tint) m.color.set(o.tint); if (o.rim) u.rim.value.set(...colOf(o.rim), o.rimK ?? 1.6); if (o.glass) { m.map = null; m.metalnessMap = m.roughnessMap = null; m.roughness = .06; m.metalness = .1; m.emissive.set(o.tint); m.emissiveIntensity = .45; }
     const q = new THREE.Mesh(kit[name].geometry, m); q.castShadow = o.shadow !== false; q.quaternion.copy(kit[name].quaternion); const g = new THREE.Group(); const k = kit[name].scale; q.scale.copy(k); q.position.copy(kit[name].position); g.add(q); g.scale.setScalar(o.s || 1); g.u = u; g.mat = m; scene.add(g); return g; }
+  /* the scene seen again from under the surface, at half size: what ice and water shine back */
+  const mir = { rt: null, cam: new THREE.PerspectiveCamera(), tex: { value: null }, vp: { value: new THREE.Matrix4() }, on: { value: 0 } }, mP = new THREE.Plane(), mC = new THREE.Vector4(), mQ = new THREE.Vector4(), mU = new V3(), mL = new V3();
+  function reflect() {
+    if (!mir.rt || (key.castShadow && !key.shadow.map)) return; if (level > 2) { mir.on.value = 0; return; }
+    const w = Math.max(8, cv.width >> 1), h = Math.max(8, cv.height >> 1); if (mir.rt.width !== w || mir.rt.height !== h) mir.rt.setSize(w, h);
+    const m = mir.cam; cam.updateMatrixWorld(); cam.getWorldDirection(mL); mU.set(0, 1, 0).applyQuaternion(cam.quaternion); m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.up.set(mU.x, -mU.y, mU.z); m.lookAt(m.position.x + mL.x, m.position.y - mL.y, m.position.z + mL.z); m.updateMatrixWorld(); m.projectionMatrix.copy(cam.projectionMatrix);
+    mir.vp.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    // nothing below the surface may show: tilt the near plane on to it
+    mP.set(mL.set(0, 1, 0), 0).applyMatrix4(m.matrixWorldInverse); mC.set(mP.normal.x, mP.normal.y, mP.normal.z, mP.constant); const e = m.projectionMatrix.elements; mQ.set((Math.sign(mC.x) + e[8]) / e[0], (Math.sign(mC.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); mC.multiplyScalar(2 / mC.dot(mQ)); e[2] = mC.x; e[6] = mC.y; e[10] = mC.z + 1; e[14] = mC.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
+    const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mir.rt); renderer.clear(); renderer.render(scene, m); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; mir.on.value = 1;
+  }
   /* the court under water or under ice */
   const sheets = [];
   function sheet(kind, o = {}) {
-    const u = { uT: { value: 0 }, uA: { value: 0 }, uC: { value: new V3(...colOf(o.c ?? 0xffffff)) } }, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: u, defines: { ICE: kind === 'ice' ? 1 : 0 },
-      vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: SST + `uniform float uT, uA; uniform vec3 uC; varying vec3 w; ${NOISE}
+    const u = { uT: { value: 0 }, uA: { value: 0 }, uC: { value: new V3(...colOf(o.c ?? 0xffffff)) }, uM: mir.tex, uMV: mir.vp, uOn: mir.on }; if (!mir.rt) { mir.rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }); mir.tex.value = mir.rt.texture; (arena.trash ||= []).push(mir.rt); }
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: u, defines: { ICE: kind === 'ice' ? 1 : kind === 'gloss' ? 2 : 0 },
+      vertexShader: 'uniform mat4 uMV; varying vec3 w; varying vec4 vM; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; vM = uMV * p; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: SST + `uniform float uT, uA, uOn; uniform vec3 uC; uniform sampler2D uM; varying vec3 w; varying vec4 vM; ${NOISE}
+        vec3 back(vec2 o, float b){ vec2 q = vM.xy / vM.w + o; vec3 k = texture2D(uM, q).rgb * 2. + texture2D(uM, q + vec2(b, b * .6)).rgb + texture2D(uM, q + vec2(-b, b * .9)).rgb + texture2D(uM, q + vec2(b * .7, -b)).rgb + texture2D(uM, q - vec2(b * .8, b * .5)).rgb; k = min(k / 6., vec3(2.)); return k / (1. + .22 * k); }
         vec2 cell(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 9., b = 9.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y); vec2 o = vec2(h1(i + g), h1(i + g + 17.)); float d = length(g + o - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return vec2(a, b); }
         void main(){ vec2 p = w.xz; float r = length(p - vec2(0., -1.6)); vec3 v = normalize(cameraPosition - w); vec3 c; float a;
+          c = vec3(0.); a = 0.;
           #if ICE == 1
             vec2 k = cell(p * .55 + fb(p * .8) * .5); float cr = sst(.045, .0, k.y - k.x); float sc = sst(.62, .8, fb(vec2(p.x * 7., p.y * 1.2)));
-            c = mix(vec3(.20,.44,.58), vec3(.62,.84,.93), fb(p * .7)) + cr * .28 + sc * .10; float sp = pow(max(0., 1. - abs(p.x * .32 + .55 + (fb(p * 1.4) - .5) * .5)), 6.) * .38; c += sp * vec3(1.,.96,.86); a = .80 + cr * .1;
+            c = mix(vec3(.20,.44,.58), vec3(.62,.84,.93), fb(p * .7)) + cr * .28 + sc * .10; float sp = pow(max(0., 1. - abs(p.x * .32 + .55 + (fb(p * 1.4) - .5) * .5)), 6.) * .38; a = .80 + cr * .1;
+            float fs = pow(1. - max(0., v.y), 2.); vec2 wob = (vec2(fb(p * 2.3), fb(p * 2.3 + 7.)) - .5) * .016; vec3 rf = back(wob, .0022 + .003 * sc) * vec3(.90,.98,1.04); float gl = uOn * (.44 + .34 * fs) * (1. - .55 * cr) * (1. - .35 * sc); c = mix(c, rf * vec3(.86,1.,1.08) + vec3(.03,.07,.10), gl); a = mix(a, .96, uOn); c += sp * mix(1., .5, uOn) * vec3(1.,.96,.86) + cr * uOn * vec3(.10,.14,.16);
           #else
             float n = fb(p * .55 + vec2(uT * .16, uT * .22)), m = fb(p * 1.3 - vec2(uT * .25, uT * .12)); float f = pow(1. - abs(n - m) * 1.6, 14.);
-            c = mix(vec3(.010,.090,.105), vec3(.05,.34,.36), n * .8 + m * .3); c += f * vec3(.30,.55,.52) * .55; float g = fb(vec2(p.x * 1.1, p.y * 5. + uT * .9)); c += sst(.66, .86, g) * vec3(1.,.93,.75) * .55; a = .90;
+            c = mix(vec3(.010,.090,.105), vec3(.05,.34,.36), n * .8 + m * .3); c += f * vec3(.30,.55,.52) * .55; float g = fb(vec2(p.x * 1.1, p.y * 5. + uT * .9)); vec3 rf = back(vec2((n - .5) * .05 + (g - .5) * .012, (m - .5) * .07), .002); c = mix(c, rf * vec3(.72,.95,.95), uOn * (.34 + .30 * pow(1. - max(0., v.y), 2.))); c += sst(.66, .86, g) * vec3(1.,.93,.75) * mix(.55, .32, uOn); a = .92;
+          #endif
+          #if ICE == 2
+            /* polished stone: nothing but the shine, broken up where feet have worn it */
+            float wr = fb(p * 1.6); vec3 g2 = back((vec2(fb(p * 3.), fb(p * 3. + 5.)) - .5) * .02, .004); a = uOn * uA * (.16 + .42 * pow(1. - max(0., v.y), 1.6)) * sst(.25, .62, wr) * sst(7.6, 5.6, r); if (a < .004) discard; gl_FragColor = vec4(min(g2 * uC, 1.), a);
+#include <colorspace_fragment>
+            return;
           #endif
           float e = sst(7.0, 6.75, r + (fb(p * 2. + uT * .1) - .5) * .25); c = mix(c, vec3(.80,.93,.92), sst(6.2, 6.85, r) * .55); c *= uC; a *= e * uA; if (a < .004) discard; gl_FragColor = vec4(min(c, 1.), a);
 #include <colorspace_fragment>
         }` });
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), m); q.rotation.x = -Math.PI / 2; q.position.set(0, o.y ?? .02, -1.6); q.renderOrder = -9.5; scene.add(q); mats.push(m); (arena.trash ||= []).push(q.geometry); sheets.push(u); return q;
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), m); q.rotation.x = -Math.PI / 2; q.position.set(0, o.y ?? .02, -1.6); q.renderOrder = -9.5; q.layers.set(1); scene.add(q); mats.push(m); (arena.trash ||= []).push(q.geometry); sheets.push(u); return q;
   }
   /* a rope, vine or line: call `set` with a function of 0..1 every frame */
   function rope({ r = .07, c = 0x8a5a2a, n = 26, glow = 0, rough = .75 } = {}) {
@@ -264,7 +285,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
   function zMax() { for (let z = 6; z > -1; z -= .1) { v3.set(0, 0, z).project(base); if (v3.y > -.70) return z; } return 0; }
 
   /* ── clock ── */
-  let raf = 0, last = 0, closed = false, scale = 1, slowT = 0, upd = null, frames = 0, ms = 16, warm = 0; const jobs = [];
+  let raf = 0, last = 0, closed = false, scale = 1, slowT = 0, upd = null, frames = 0, ms = 16, warm = 0; const jobs = [], words = [];
   const arena = {
     THREE, scene, root, set, emit, dot, sheet, rope, sprite, pick, pane, kit, burst, flame, pool, mark, prop, drop, debris, actor, actors, toGround, toScreen, bounds, zMax, P, held: false, time: 0,
     get W() { return W; }, get H() { return H; }, get wide() { return vk === 'l'; }, get calm() { return c.calm; }, pools, setU, lights: { key, rim1, rim2, fill, fire },
@@ -276,7 +297,8 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     go(a, x, z, dt) { const e = 1 - Math.exp(-dt * 16), k = 1 / Math.max(dt, .001); a.pin = true; a.vx += (clamp((x - a.x) * k, -14, 14) - a.vx) * e; a.vz += (clamp((z - a.z) * k, -14, 14) - a.vz) * e; a.x = a.tx = x; a.z = a.tz = z; },
     /* run fn(p) over t seconds of arena time */
     tween: (t, fn) => new Promise(ok => jobs.push({ t: 0, d: t, fn, ok })), after: (t, fn) => { jobs.push({ t: 0, d: t, ok: fn }); }, clearJobs() { jobs.length = 0; },
-    text(p, s, cls) { const q = toScreen(p); floatText(root, clamp(q.x, 50, W - 50), clamp(q.y, 70, H - 40), s, cls); },
+    /* a word over something in the scene: kept on screen, and stacked above any word already there */
+    text(p, s, cls) { const q = toScreen(p), half = Math.min(W / 2 - 8, s.length * 7.5 + 8), x = clamp(q.x, half, W - half), now = arena.time; let y = clamp(q.y, 84, H - 40); while (words.length && now - words[0].t > .55) words.shift(); for (let i = 0; i < 4 && words.some(o => Math.abs(o.y - y) < 27 && Math.abs(o.x - x) < o.h + half); i++) y -= 29; if (y < 70) return; words.push({ x, y, h: half, t: now }); floatText(root, x, y, s, cls); },
     onUpdate(f) { upd = f; }, step, render, close,
     hit(p, c1 = 0xffd27a, big = 1) { emit({ k: 'flare', ...p, s: 1.3 * big, s1: 2.3 * big, life: .16, c: c1, a: .6, add: .3, r: rand(1) }); emit({ k: 'ring', ...p, s: .4 * big, s1: 2.6 * big, life: .3, c: c1, a: .7, add: .3 }); emit({ k: 'slash', ...p, s: 1.6 * big, s1: 2.0 * big, life: .2, c: 0xffe0a8, a: .8, add: .4, r: rand(-.9, .9) }); burst(p, { k: 'spark', n: 16 * big, v: 10 * big, s: .34, life: .36, c: c1, g: -14, drag: 2 }); },
     dust(p, n = 10, v = 3.2, s = .55) { burst(p, { k: 'smoke', n, v, s, s1: s * 2.2, life: .7, c: { king: 0x6b4a40, sea: 0x8fc4b6, sky: 0xd9d2cc }[set] || 0xcdb88f, a: .55, add: 1, flat: 1, drag: 3, up: .4 }); }
@@ -303,7 +325,7 @@ export async function openArena(area, { set = 'land', hero, foe, foeSize = 4.4, 
     for (let i = poolN; i < N; i++) pools[i].c.set(0, 0, 0);
     const n = P.length; for (let i = 0; i < n; i++) { const p = P[i], q = p.t / p.life, e = 1 - (1 - q) * (1 - q), f = p.k === 1 || p.k === 7 ? Math.min(1, q * 6) * (1 - q) : p.k === 5 ? Math.min(1, q * 8) * (1 - q * q) : 1 - q * q; aP.setXYZW(i, p.x, p.y, p.z, p.s + (p.s1 - p.s) * e); aC.setXYZW(i, p.c[0], p.c[1], p.c[2], p.a * f); aD.setXYZW(i, p.k, p.r, p.k === 5 ? p.t + p.seed * 9 : q, p.w); aV.setXYZ(i, p.vx, p.vy, p.vz); }
     quad.instanceCount = n; for (const a of [aP, aC, aD, aV]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
-    aimCam();
+    aimCam(); reflect();
     renderer.render(scene, cam);
   }
   function tick(now) {

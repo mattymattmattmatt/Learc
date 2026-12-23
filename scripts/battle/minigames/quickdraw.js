@@ -6,7 +6,7 @@ import flat from './flat/quickdraw.js';
 
 const build = rig({ id: 'quickdraw', set: 'land', foe: 3.1, hero: 1.9, low: '<div class="qd-score"></div><div class="qd-record"></div>' }, G => {
   const { A, H, ctx, hero, foe } = G, WIN = 5, foeTime = clamp(640 - G.d * 40, 185, 720) / 1000, KEY = 'realm:rt', now = () => A.held ? A.time * 1000 : performance.now();
-  const hx = 0, FZ = -3.6; G.set(hero, 0, .7); let mine = 0, his = 0, armed = false, open = false, t0 = 0, due = 0, rec = 0; try { rec = parseInt(localStorage.getItem(KEY) || '0', 10) || 0; } catch {}
+  const hx = 0, FZ = -3.6; G.set(hero, 0, A.wide ? .7 : .1); let mine = 0, his = 0, armed = false, open = false, t0 = 0, due = 0, rec = 0; try { rec = parseInt(localStorage.getItem(KEY) || '0', 10) || 0; } catch {}
   G.set(foe, 0, FZ); G.view({ x: A.wide ? 0 : 1.2, y: -3.7, z: -2.4, ly: .6, lx: A.wide ? 0 : -.2 }, { x: 4.2, y: -6.6, z: -5.8, ly: .8 }); hero.lock = foe.lock = true;
   const score = () => { H.$('.qd-score').innerHTML = `You <b>${mine}</b> — <b>${his}</b> ${ctx.foe.name}`; }, record = fresh => { const r = H.$('.qd-record'); r.innerHTML = `🏆 Fastest draw: <b>${rec ? rec + 'ms' : '—'}</b>`; if (fresh) { r.classList.remove('nr'); void r.offsetWidth; r.classList.add('nr'); } }; score(); record();
   function next() { open = true; armed = false; G.state = 'wait'; H.tip('Wait for it…'); hero.crouch = foe.crouch = .55; due = rand(1.1, 3.2); }

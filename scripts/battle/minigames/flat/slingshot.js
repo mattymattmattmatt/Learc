@@ -67,7 +67,7 @@ export default {
          you can watch one pass and know where he'll be for the next. */
       let t = 0;
       const pathAt = time => {
-        const midX = W * 0.64, ampX = W * 0.26;
+        const midX = W * 0.58, ampX = W * 0.26;
         const midY = H * 0.3, ampY = H * 0.16;
         const w = (Math.PI * 2) / sweepT;
         return { x: midX + Math.sin(time * w) * ampX, y: midY + Math.sin(time * w * 2) * ampY };

@@ -52,7 +52,7 @@ export const rig = (o, make) => async (area, ctx) => {
   const A = await openArena(area, { set: val(o.set), hero: ctx.hero, foe: ctx.foe, foeSize: val(o.foe) || 3.6, heroSize: o.hero || 1.7, more: true }); if (!A) return null;
   const { hero, foe } = A, H = hud(A, ctx, { hearts, bar: N, time: o.time, tally: o.tally, low: val(o.low) }); let finish, C = null, game = null, off = () => {}, view = {}, fits = [], boxes = {}, w0 = 0, h0 = 0, refit = 0;
   /* a tall panel of buttons would hide the hero: look lower, so the court rides up above it */
-  let base = {}; const clear = v => { const over = A.wide ? 0 : clamp(H.low.offsetHeight / A.H - .15, 0, .2); return over ? { ...v, ly: (v.ly || 0) - over * 9 } : v; };
+  let base = {}; const clear = v => { const over = A.wide ? 0 : clamp(H.low.offsetHeight / A.H - .10, 0, .2); return over ? { ...v, ly: (v.ly || 0) - over * 9 } : v; };
   const G = { A, H, ctx, d, hero, foe, hp: hearts, left: N, state: 'count', over: false, live: false, HZ: Math.min(1.9, A.zMax() - .5),
     tween: (t, fn) => new Promise(r => A.tween(t, p => { if (!G.over) fn(p); }).then(() => { if (!G.over) r(); })), pass: t => G.tween(t, () => {}),
     after: (t, fn) => A.after(t, () => { if (!G.over) fn(); }),
